@@ -2,6 +2,8 @@
 
 **Draw a box. Share it with the room.**
 
+[Public project website](https://jim-dc95811.github.io/The_ScreenTransporter/)
+
 The Screen Transporter is a Windows-based, one-way, synchronized screen-region broadcast system for trusted local networks. It transports the presentation as it appears on screen rather than requiring viewers to own the application, file or source browser.
 
 ## How it works
