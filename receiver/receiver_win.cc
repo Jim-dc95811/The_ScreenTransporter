@@ -1,4 +1,4 @@
-// Dedicated read-only viewer for The Screen Transporter.
+// Dedicated read-only viewer for Browser Broadcast Appliance and BST V6.4.
 // Windows x64, CEF Views (windowed rendering and normal OS audio).
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -271,10 +271,10 @@ CEF_BOOTSTRAP_EXPORT int RunConsoleMain(int argc,char* argv[],void* sandbox_info
   }else if(argc!=1)return 2;
   // Only a last address is persisted. Each run gets its own temporary CEF profile.
   wchar_t local[32768];auto n=GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);
-  if(n>0&&n<32768&&s->test_url.empty())s->settings=std::filesystem::path(local)/L"ScreenTransporterReceiver"/L"last-address.txt";
+  if(n>0&&n<32768&&s->test_url.empty())s->settings=std::filesystem::path(local)/L"BrowserBroadcastReceiver"/L"last-address.txt";
   std::error_code ec;
   auto tmp=std::filesystem::temp_directory_path(ec);if(ec)return 2;
-  auto cache=tmp/(L"screen-transporter-receiver-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()));
+  auto cache=tmp/(L"bst-receiver-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()));
   CefSettings settings;settings.no_sandbox=false;settings.command_line_args_disabled=true;
   CefString(&settings.root_cache_path)=cache.wstring();
   CefRefPtr<App> app=new App(s);
