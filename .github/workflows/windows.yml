@@ -1,0 +1,75 @@
+name: Standalone Windows engineering validation
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: screen-transporter-windows
+  cancel-in-progress: false
+jobs:
+  broadcaster:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Provision FFmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          choco install ffmpeg --version=9.1.0 --yes --no-progress
+          if ($LASTEXITCODE) { throw 'FFmpeg installation failed' }
+          ffmpeg -version
+          if ($LASTEXITCODE) { throw 'FFmpeg unavailable' }
+      - name: Build and validate broadcaster
+        shell: pwsh
+        run: ./broadcaster/build.ps1
+      - name: Test evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: broadcaster-engineering-evidence
+          path: |
+            ${{ runner.temp }}/The Screen Transporter/system/WINDOWS_GATE.txt
+            ${{ runner.temp }}/The Screen Transporter/system/SHA256SUMS.txt
+            ${{ runner.temp }}/The Screen Transporter/system/integration-smoke/**/*.log
+            ${{ runner.temp }}/The Screen Transporter/system/integration-smoke/**/report.json
+          if-no-files-found: ignore
+  receiver:
+    runs-on: windows-2022
+    timeout-minutes: 65
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Provision FFmpeg for the controlled receiver test only
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          choco install ffmpeg --version=9.1.0 --yes --no-progress
+          if ($LASTEXITCODE) { throw 'FFmpeg installation failed' }
+          ffmpeg -version
+          if ($LASTEXITCODE) { throw 'FFmpeg unavailable' }
+      - name: Prepare pinned CEF SDK
+        shell: pwsh
+        run: ./receiver/build.ps1 -Stage prepare
+      - name: Compile receiver
+        shell: pwsh
+        run: ./receiver/build.ps1 -Stage compile
+      - name: Stage and test two native receiver windows
+        shell: pwsh
+        run: ./receiver/build.ps1 -Stage smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: receiver-engineering-evidence
+          path: ${{ runner.temp }}/Screen-Transporter-Receiver-Windows-x64/system/SHA256SUMS.txt
+          if-no-files-found: error

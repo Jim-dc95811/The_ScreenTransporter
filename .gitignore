@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+/broadcaster/receiver/filing-lady.webp
+/broadcaster/runs/
+/broadcaster/integration-smoke/
+*.zip
+*.exe
+*.dll
+*.log
