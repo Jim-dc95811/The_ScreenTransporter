@@ -3,7 +3,7 @@ import time
 import tkinter as tk
 from tkinter import ttk, messagebox
 from PIL import ImageTk
-from region_source import normalize_region, native_size, RegionCapture, fitted_frame, BAR_HEIGHT
+from region_source import normalize_region, native_size, RegionCapture, fitted_frame
 from region_audio import MODE_LABEL
 
 
@@ -11,6 +11,19 @@ def selection_from_points(a,b,screen):
     x,y=min(a[0],b[0]),min(a[1],b[1])
     w,h=abs(b[0]-a[0]),abs(b[1]-a[1])
     return normalize_region((x,y,w,h,*screen))
+
+
+def live_strip_geometry(region, width, height):
+    """Keep the live strip wholly on-screen and outside the selected pixels."""
+    x,y,w,h,sw,sh=normalize_region(region)
+    above=y; below=sh-y-h
+    use_above=above>=below
+    space=above if use_above else below
+    if not (0<width<=sw and 0<height<=space-8):
+        raise RuntimeError("Live controls do not fit outside the selected region.")
+    left=min(max(0,x),sw-width)
+    top=y-height-4 if use_above else y+h+4
+    return width,height,left,top
 
 
 class RegionUI:
@@ -166,39 +179,59 @@ class RegionUI:
         for left,top,width,height in ((x-3,y-3,w+6,3),(x-3,y+h,w+6,3),(x-3,y,3,h),(x+w,y,3,h)):
             b=self.window(f"{width}x{height}+{left}+{top}","#cd3b30")
             b.deiconify()
-        # The region validator guarantees at least BAR_HEIGHT pixels on one
-        # side. Scale controls up if there is room, but never move into ROI.
-        above=y;below=sh-y-h
-        use_above=above>=below
-        space=above if use_above else below
+        # Compact strip: fit to measured text and buttons rather than a
+        # fixed 500-pixel panel. Keep a four-pixel gap from the red boundary.
+        space=max(y,sh-y-h)
         scale=max(1.0,float(self.root.tk.call("tk","scaling"))/(96/72))
-        control_height=min(space-8,max(40,round(40*scale)))
-        control_width=min(sw,max(500,round(500*scale)))
-        top=y-control_height-4 if use_above else y+h+4
-        left=min(max(0,x),sw-control_width)
-        b=self.window(f"{control_width}x{control_height}+{left}+{top}","#a92f27")
+        control_height=min(space-8,max(34,min(56,round(34*scale))))
+        b=self.window("1x1+0+0","#a92f27")
         self.control_window=b
         self.status=tk.StringVar(value="Starting region…")
-        # Pixel-sized font is deliberate: the small live strip is measured
-        # in physical pixels and must never clip its Stop button.
-        font_px=max(12,min(24,round(control_height*.32)))
+        font_px=max(16,min(28,round(17*scale)))
         def control(label,command,state="normal"):
+            # Inset raised buttons show an uninterrupted edge on all sides.
             return tk.Button(b,text=label,command=command,font=("Segoe UI",-font_px,"bold"),
-                             state=state,takefocus=True,padx=6,pady=0,borderwidth=1,highlightthickness=1)
+                             state=state,takefocus=True,padx=8,pady=0,borderwidth=2,
+                             relief="raised",overrelief="raised",highlightthickness=1,
+                             highlightbackground="#a92f27",highlightcolor="#ffe1a3",
+                             bg="#f7f7f7",fg="#152634",activebackground="#e7eff2",
+                             activeforeground="#152634",disabledforeground="#6c747b")
         self.stop_control=control("Stop",self.cancel)
         self.resync_control=control("Resync All",self.resync,"disabled")
         buttons=(self.stop_control,self.resync_control)
-        b.update_idletasks()
-        while (max(c.winfo_reqheight() for c in buttons)>control_height-2 or
-               sum(c.winfo_reqwidth() for c in buttons)>control_width-140) and font_px>9:
-            font_px-=1
-            for c in buttons:c.configure(font=("Segoe UI",-font_px,"bold"))
-            b.update_idletasks()
-        self.stop_control.pack(side="right",padx=4,pady=0,fill="y")
-        self.resync_control.pack(side="right",padx=4,pady=0,fill="y")
         self.live_label=tk.Label(b,textvariable=self.status,fg="white",bg="#a92f27",
-                                 font=("Segoe UI",-font_px,"bold"))
-        self.live_label.pack(side="left",padx=6,fill="both",expand=True)
+                                 font=("Segoe UI",-font_px,"bold"),padx=0,pady=0)
+        # Reserve measured width for all states for the chosen audio mode;
+        # Resync/Stop must not shift or clip when the label changes.
+        states=("Starting region…","Starting • "+MODE_LABEL[self.mode],
+                "ON AIR • "+MODE_LABEL[self.mode],"Resync requested",
+                "Resync unavailable","Stopping…")
+        while True:
+            font=("Segoe UI",-font_px,"bold")
+            for widget in (*buttons,self.live_label):widget.configure(font=font)
+            label_width=label_height=0
+            for state in states:
+                self.status.set(state)
+                b.update_idletasks()
+                label_width=max(label_width,self.live_label.winfo_reqwidth())
+                label_height=max(label_height,self.live_label.winfo_reqheight())
+            control_width=label_width+sum(c.winfo_reqwidth() for c in buttons)+22
+            fits=(control_width<=sw and label_height<=control_height and
+                  max(c.winfo_reqheight() for c in buttons)<=control_height-6)
+            if fits:break
+            if font_px<=10:
+                self.finish()
+                messagebox.showerror("Screen region","Live controls cannot fit. Select a different screen region.",parent=self.browser)
+                return
+            font_px-=1
+        self.status.set("Starting region…")
+        cw,ch,left,top=live_strip_geometry(self.region,control_width,control_height)
+        b.geometry(f"{cw}x{ch}+{left}+{top}")
+        b.grid_rowconfigure(0,weight=1)
+        b.grid_columnconfigure(0,minsize=label_width+12,weight=1)
+        self.live_label.grid(row=0,column=0,sticky="nsew",padx=6)
+        self.resync_control.grid(row=0,column=1,sticky="ns",padx=2,pady=3)
+        self.stop_control.grid(row=0,column=2,sticky="ns",padx=(2,4),pady=3)
         b.bind("<Escape>",lambda e:self.cancel());b.deiconify();b.lift()
         # Let the selection and preview windows disappear before obtaining live pixels.
         self.root.after(300,self.start)

@@ -2,7 +2,7 @@
 import unittest
 from PIL import Image
 from region_source import normalize_region, fitted_frame
-from region_ui import selection_from_points
+from region_ui import selection_from_points, live_strip_geometry
 from engine import source_request
 
 class RegionTests(unittest.TestCase):
@@ -18,6 +18,18 @@ class RegionTests(unittest.TestCase):
                        "invalid"):
             with self.subTest(region=region):
                 with self.assertRaises(RuntimeError):normalize_region(region)
+
+    def test_strip_geometry(self):
+        # Above, below, and right-edge clamping. Never cross the ROI.
+        for region,expected in [
+            ((20,52,964,664,1024,768),(350,36,20,12)),
+            ((20,4,964,700,1024,768),(350,36,20,708)),
+            ((900,52,100,664,1024,768),(350,36,674,12)),
+        ]:
+            self.assertEqual(live_strip_geometry(region,350,36),expected)
+        for width,height in [(1025,36),(350,45),(0,36),(350,0)]:
+            with self.assertRaises(RuntimeError):
+                live_strip_geometry((20,52,964,664,1024,768),width,height)
 
     def test_aspect_ratio_and_no_pixels_outside(self):
         img=Image.new("RGB",(400,300),(0,255,0))

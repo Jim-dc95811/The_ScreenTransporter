@@ -9,6 +9,7 @@ from tkinter import ttk
 from PIL import Image
 from region_source import dpi_awareness,native_size,normalize_region
 from region_ui import RegionUI
+from region_audio import MODE_LABEL
 
 
 def until(root,predicate,seconds=3):
@@ -50,7 +51,10 @@ def run():
             ui=RegionUI(root,browser,start,stop,restore,resync)
             until(root,lambda:ui.overlay is not None)
             ui.destroy_windows()
-            ui.region=normalize_region((20,52,sw-40,sh-104,sw,sh))
+            # Alternate above / below placement and test the minimum margin.
+            top=4 if requested==2.5 else 52
+            bottom=52 if requested!=2.5 else 60
+            ui.region=normalize_region((20,top,sw-40,sh-top-bottom,sw,sh))
             ui.show_confirmation(Image.new("RGB",(1280,720),"#556677"))
             until(root,lambda:ui.go_button.winfo_ismapped())
             dlg=ui.confirm_dialog
@@ -73,6 +77,19 @@ def run():
                 until(root,lambda:any(c[0]=="start" for c in calls))
                 assert calls[0]==("start",ui.region if mode=="silent" else (*ui.region,mode)),calls
                 inside(ui.stop_control,ui.control_window);inside(ui.resync_control,ui.control_window)
+                inside(ui.live_label,ui.control_window)
+                b=ui.control_window
+                assert b.winfo_height()<=56
+                for control in (ui.resync_control,ui.stop_control):
+                    assert control.winfo_rooty()>=b.winfo_rooty()+3
+                    assert control.winfo_rooty()+control.winfo_height()<=b.winfo_rooty()+b.winfo_height()-3
+                    assert str(control.cget("relief"))=="raised" and int(control.cget("borderwidth"))>=2
+                # Check the text and fixed button positions after each status.
+                button_positions=tuple((c.winfo_rootx(),c.winfo_width()) for c in (ui.resync_control,ui.stop_control))
+                for state in ("ON AIR • "+MODE_LABEL[mode],"Resync requested","Resync unavailable","Stopping…"):
+                    ui.status.set(state);root.update()
+                    inside(ui.live_label,b)
+                    assert tuple((c.winfo_rootx(),c.winfo_width()) for c in (ui.resync_control,ui.stop_control))==button_positions
                 assert str(ui.resync_control["state"])=="disabled"
                 ui.resync_control.invoke();assert len(calls)==1
                 run=SimpleNamespace(finished=threading.Event(),bytes=10)
@@ -90,7 +107,7 @@ def run():
                 assert b.winfo_rooty()+b.winfo_height()<=y or b.winfo_rooty()>=y+h,"Stop bar overlapped selected region"
                 ui.stop_control.invoke();root.update()
                 assert [c[0] for c in calls]==["start","resync","stop","restore"],calls
-            print(f"REGION_UI_PASS scaling={requested} actual={root.tk.call('tk','scaling')} dialog={before} system audio default, consent controls, Resync All and Stop visible and functional",flush=True)
+            print(f"REGION_UI_PASS scaling={requested} actual={root.tk.call('tk','scaling')} dialog={before} compact raised live controls, system audio default, consent controls, Resync All and Stop visible and functional",flush=True)
     finally:root.destroy()
 
 if __name__=="__main__":run()
