@@ -1,4 +1,4 @@
-# The Screen Transporter
+# ScreenTransporter
 
 ![One source, many screens: a Windows computer sends the same presentation to tablets and a phone through a local router.](docs/site-assets/one-source-many-screens.webp)
 
@@ -6,7 +6,7 @@
 
 Share what you see on your Windows computer with the people around you — on the screens they already have.
 
-The Screen Transporter is open-source Windows software that broadcasts a selected region and optional audio to compatible local viewing devices. The audience follows a shared playback timeline in a compatible browser or an optional Windows receiver. Viewers do not need the original file or application, and have no remote control of the presenter computer.
+ScreenTransporter is open-source Windows software that broadcasts a selected region and optional audio to compatible local viewing devices. The audience follows a shared playback timeline in a compatible browser or an optional Windows receiver. Viewers do not need the original file or application, and have no remote control of the presenter computer.
 
 **Current stage: burn-in / field evaluation.** The feature baseline is established; extended operation and practical compatibility are being evaluated. Production release qualification is not yet complete.
 
@@ -24,7 +24,7 @@ The Screen Transporter is open-source Windows software that broadcasts a selecte
 ## How it works
 
 1. Open your presentation, document, video, camera preview or other authorized content in its usual application.
-2. Start **The Screen Transporter** and select the audience network. Share the displayed address or QR code.
+2. Start **ScreenTransporter** and select the audience network. Share the displayed address or QR code.
 3. Choose **Screen region**, draw the rectangle, check the preview and choose audio. System audio starts checked; the microphone starts unchecked.
 4. Confirm **Start broadcast**. The broadcaster minimizes, leaving a visible red boundary and live controls. Viewers join from compatible browsers, or use the optional dedicated Windows receiver.
 5. Use **Resync All** or **Stop** from the dashboard or live strip.
@@ -40,7 +40,7 @@ The viewer service is HTTP on the selected private IPv4 interface (TCP 8834), no
 ## Packages and project status
 
 - **[Compact Controls broadcaster (field-evaluation ZIP)](https://drive.google.com/file/d/1NRA6fTre8QdP2lJDenxpJQVmgTRhaYO0/view):** one launcher and a system folder, containing the necessary Windows runtime. No publisher browser dependency.
-- **[Optional receiver (field-evaluation ZIP)](https://drive.google.com/file/d/18o4n7o0BN4ZQvaQukiRjTIfb-dm3Pqv1/view):** a dedicated viewer-only Windows application; compatible ordinary browsers can be used instead.
+- **[Optional receiver (field-evaluation ZIP)](https://drive.google.com/file/d/1bi8KbM1BdLJ1QXKNlo_eBl1ceVIEnuEI/view):** a dedicated viewer-only Windows application; compatible ordinary browsers can be used instead.
 - **Source and engineering tests:** in this repository. Preserve the exact source and packaged build; qualify each intended deployment. For redistribution, review the [licensing and responsible use statement](https://drive.google.com/file/d/1m8bvbgTGwwQFwr-vExWKep3SkD-RQt2y/view). A production release is not yet declared.
 
 | Directory | Responsibility |
