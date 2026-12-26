@@ -189,6 +189,7 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
       return;
     }
     if(url!=s_->origin())return;
+    if(s_->browser)s_->browser->GetHost()->SetAudioMuted(true);
     if(status!=200){s_->title("Could not connect - check address and Wi-Fi, then Join");return;}
     s_->title("Connected - logging CSV");
   }
@@ -207,8 +208,9 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
       if(!s_->test_url.empty()){std::printf("ST_DIAG_READY\n");std::fflush(stdout);}
       return true;
     }
-    if(m=="ST_DIAG_PLAYING"&&!s_->test_url.empty()&&!s_->test_passed){
-      if(!s_->log_failed&&s_->log_bytes>1000&&browser->GetHost()->IsAudioMuted()){
+    if(m=="ST_DIAG_PLAYING_MUTED"&&!s_->test_url.empty()&&!s_->test_passed){
+      if(!s_->log_failed&&s_->log_bytes>1000){
+        std::printf("ST_DIAG_MUTE element=1 host=%d\n",browser->GetHost()->IsAudioMuted());std::fflush(stdout);
         std::printf("ST_DIAG_PLAYING\n");std::fflush(stdout);
         s_->test_passed=true;
         if(s_->window)s_->window->Close();

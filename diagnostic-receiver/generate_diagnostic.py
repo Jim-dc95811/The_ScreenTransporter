@@ -9,6 +9,7 @@ def rep(old,new,count=1):
  global base
  assert base.count(old)==count,(old[:100],base.count(old),count)
  base=base.replace(old,new)
+rep('<video id="v"', '<video id="v" muted')
 rep('<title>The Screen Transporter — Viewer</title>','<title>Screen Transporter Clock Diagnostic</title>')
 rep('</style></head><body><main>','''
 body{display:block;background:#101923}main{position:absolute;inset:0;width:100%;height:100%;margin:0;pointer-events:none}

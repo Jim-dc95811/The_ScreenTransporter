@@ -58,9 +58,10 @@ function diagSnapshot(event,clock=null,override=null){
   $("diagFrames").textContent=q?q.totalVideoFrames+" decoded · "+q.droppedVideoFrames+" dropped":"Frame counters unavailable";
   drawDiag();
   if(diagSamples%5===0)console.log("ST_DIAG_STATE "+$("diagState").textContent+" | "+$("status").textContent+" | "+$("recovery").textContent+" | "+(ctx?.autoplayBlocked?"autoplay blocked":""));
-  if(!diagProof&&eligible&&q?.totalVideoFrames>0){
+  if(!eligible)diagFirstMedia=null;
+  if(!diagProof&&eligible&&q?.totalVideoFrames>0&&video.muted){
     if(diagFirstMedia===null)diagFirstMedia=pos;
-    if(pos-diagFirstMedia>1.5){diagProof=true;console.log("ST_DIAG_PLAYING");}
+    if(pos-diagFirstMedia>1.5){diagProof=true;console.log("ST_DIAG_PLAYING_MUTED");}
   }
  }
 }
@@ -109,6 +110,8 @@ function drawDiag(){
  g.fillText(f(first),left,bottom+1);g.textAlign="right";g.fillText(f(last),right,bottom+1);g.textAlign="left";
 }
 function diagInit(){
+ // Media-element mute is the primary output guarantee; CEF host mute is requested as defense in depth.
+ video.muted=true;video.addEventListener("volumechange",()=>{if(!video.muted)video.muted=true;});
  for(const name of ["playing","waiting","stalled","pause","seeking","seeked","ended","error"])
   video.addEventListener(name,()=>diagEvent(name));
  video.addEventListener("ratechange",()=>diagSnapshot("rate_change"));

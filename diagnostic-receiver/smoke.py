@@ -44,6 +44,7 @@ with tempfile.TemporaryDirectory(prefix="st-clock-smoke-") as d:
   threading.Thread(target=feed,daemon=True).start()
   until(lambda:"ST_DIAG_PLAYING" in messages,75,"stable native media progression and CSV")
   assert p.wait(timeout=20)==0
+  assert any(m.startswith("ST_DIAG_MUTE element=1 host=") for m in messages), messages
   logs=set(logdir.glob("*.csv"))-before;assert len(logs)==1,logs
   log=logs.pop()
   with log.open(newline="",encoding="utf-8") as f: rows=list(csv.DictReader(f))
@@ -57,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="st-clock-smoke-") as d:
   assert all(.95<=float(r["playback_rate"])<=1.05 for r in samples)
   assert any(r["clock_sample_accepted"]=="1" for r in clocks)
   assert int(samples[-1]["bytes_received"])>0
-  print(f"PASS: actual CEF playback, host mute, group clock and direct WebM GETs; {len(samples)} eligible observations and {len(clocks)} clock samples, CSV validated.",flush=True)
+  print(f"PASS: actual CEF playback, media-element mute, group clock and direct WebM GETs; {len(samples)} eligible observations and {len(clocks)} clock samples, CSV validated.",flush=True)
  except Exception:
   for log in sorted(set(logdir.glob("*.csv"))-before):
    print("Latest CSV:",log.name,flush=True)
