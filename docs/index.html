@@ -58,10 +58,16 @@
 @media(max-width:820px){.comparison-grid,.require-grid,.kit-layout,.flow-grid{grid-template-columns:1fr;gap:14px}.flow-item:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-19px;transform:translateX(-50%);z-index:1;background:var(--paper);line-height:1}.flow-grid{gap:23px}.comparison-grid figcaption{padding:15px 16px}.kit-aside{padding:20px}.new-use ul{grid-template-columns:1fr 1fr}}
 @media(max-width:460px){.new-use ul{grid-template-columns:1fr}.require-item,.flow-item{padding:17px}.comparison-grid figcaption strong{font-size:1.14rem}}
 
+/* Real-world demonstration */
+.demo-section{background:var(--wash);border-block:1px solid var(--line)}
+.demo-player{width:100%;max-width:900px;height:auto;aspect-ratio:16/9;display:block;border:0;border-radius:8px;background:#102c3c;box-shadow:0 8px 26px #183a3a14}
+.demo-note{max-width:900px;margin:13px 0 0;color:var(--muted);font-size:.9rem}
+.demo-note a{font-weight:650}
+
 </style>
 </head>
 <body>
-<header class="header"><div class="shell"><a class="brand" href="./"><span class="mark" aria-hidden="true"></span>The Screen Transporter</a><nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#applications">Applications</a><a href="#requirements">What you need</a><a href="#privacy">Presenter privacy</a><a href="#downloads">Downloads</a><a href="#project">Documentation</a></nav></div></header>
+<header class="header"><div class="shell"><a class="brand" href="./"><span class="mark" aria-hidden="true"></span>The Screen Transporter</a><nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#demo">Demo</a><a href="#applications">Applications</a><a href="#requirements">What you need</a><a href="#privacy">Presenter privacy</a><a href="#downloads">Downloads</a><a href="#project">Documentation</a></nav></div></header>
 <main>
 <figure class="concept-banner"><img src="site-assets/one-source-many-screens.webp" width="1634" height="791" fetchpriority="high" alt="One source, many screens: a laptop broadcasts through a local wireless router to two tablets and a phone, all displaying the same video."><figcaption>Concept illustration: one presenter, a local network and multiple viewing devices.</figcaption></figure>
 <section class="hero"><div class="shell hero-grid"><div>
@@ -91,7 +97,12 @@
 <li class="flow-item"><span class="stepnum">03 · Audience</span><h3>Let the audience join</h3><p>Viewers on the trusted local network scan the QR code or open the displayed address in a compatible browser or optional Windows receiver. Playback follows a shared timeline with a planned delay of about 10 seconds.</p></li>
 </ol>
 </div></section>
-<!-- A genuine demonstration video will be inserted here after the project owner supplies footage. No placeholder player is displayed. -->
+<section id="demo" class="section demo-section"><div class="shell">
+<h2>See The Screen Transporter in operation.</h2>
+<p class="section-intro">Watch a real demonstration of The Screen Transporter during field evaluation.</p>
+<iframe class="demo-player" src="https://www.youtube-nocookie.com/embed/0khrHL_Vve0" title="The Screen Transporter — real demonstration" width="900" height="506" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+<p class="demo-note"><a href="https://www.youtube.com/watch?v=0khrHL_Vve0">Watch on YouTube ↗</a> · The demonstration video requires Internet access; local screen transport does not require Internet access for locally available content.</p>
+</div></section>
 
 <section id="applications" class="section use-cases"><div class="shell">
 <h2>Your presentation. Their screens.</h2>
