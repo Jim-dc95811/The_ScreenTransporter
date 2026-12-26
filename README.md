@@ -10,7 +10,9 @@ ScreenTransporter is open-source Windows software that broadcasts a selected reg
 
 **Current stage: burn-in / field evaluation.** The feature baseline is established; extended operation and practical compatibility are being evaluated. Production release qualification is not yet complete.
 
-[Public website](https://jim-dc95811.github.io/The_ScreenTransporter/) · [Four-page introduction (PDF)](https://drive.google.com/file/d/1GVz-0r7CcNiJNC7nLqHO3zJxzXqyhNAK/view) · [At a glance (PDF)](https://drive.google.com/file/d/1djzWIxKyQH6DKBxue77htU9pqDdoL_fa/view) · [User manual (PDF)](https://drive.google.com/file/d/1JUoo-ZbGZxeJPKfU4YSl_4fb-PS6xhv1/view) · [All literature and packages](https://drive.google.com/drive/folders/1wAkYtNiR0LUGzHRIi5retgSUcGXVwYhC)
+[Public website](https://jim-dc95811.github.io/The_ScreenTransporter/) · [Watch the five-minute live demonstration](https://www.youtube.com/watch?v=0khrHL_Vve0) · [Four-page introduction (PDF)](https://drive.google.com/file/d/1GVz-0r7CcNiJNC7nLqHO3zJxzXqyhNAK/view) · [At a glance (PDF)](https://drive.google.com/file/d/1djzWIxKyQH6DKBxue77htU9pqDdoL_fa/view) · [User manual (PDF)](https://drive.google.com/file/d/1JUoo-ZbGZxeJPKfU4YSl_4fb-PS6xhv1/view) · [All literature and packages](https://drive.google.com/drive/folders/1wAkYtNiR0LUGzHRIi5retgSUcGXVwYhC)
+
+The demonstration shows three receivers. Larger audiences depend on the broadcaster, network, viewer devices and content; test your intended setup during field evaluation.
 
 ## Where it fits
 
@@ -39,7 +41,7 @@ The viewer service is HTTP on the selected private IPv4 interface (TCP 8834), no
 
 ## Packages and project status
 
-- **[Compact Controls broadcaster (field-evaluation ZIP)](https://drive.google.com/file/d/1NRA6fTre8QdP2lJDenxpJQVmgTRhaYO0/view):** one launcher and a system folder, containing the necessary Windows runtime. No publisher browser dependency.
+- **[Compact Controls broadcaster (field-evaluation ZIP)](https://drive.google.com/file/d/1NRA6fTre8QdP2lJDenxpJQVmgTRhaYO0/view):** one launcher and a system folder, containing the necessary Windows runtime. No presenter browser dependency. Includes the separate Gyan FFmpeg 9.1 Essentials executables under GPLv3; [exact build, license, source links and corresponding-source verification status](docs/FFMPEG_DISTRIBUTION.md). Complete corresponding source has not yet been verified; the broadcaster ZIP is not cleared for further public redistribution.
 - **[Optional receiver (field-evaluation ZIP)](https://drive.google.com/file/d/1bi8KbM1BdLJ1QXKNlo_eBl1ceVIEnuEI/view):** a dedicated viewer-only Windows application; compatible ordinary browsers can be used instead.
 - **Source and engineering tests:** in this repository. Preserve the exact source and packaged build; qualify each intended deployment. For redistribution, review the [licensing and responsible use statement](https://drive.google.com/file/d/1m8bvbgTGwwQFwr-vExWKep3SkD-RQt2y/view). A production release is not yet declared.
 
@@ -51,5 +53,9 @@ The viewer service is HTTP on the selected private IPv4 interface (TCP 8834), no
 
 [Build and qualification](docs/BUILD_AND_TEST.md) · [Dependency and distribution policy](docs/DEPENDENCIES.md)
 
-Project source is under the [MIT License](LICENSE). Third-party runtime components retain their own terms.
+Project source is under the [MIT License](LICENSE). Third-party runtime components retain their own terms. See the [FFmpeg distribution record](docs/FFMPEG_DISTRIBUTION.md) for the exact source revision, bundled license and build configuration, and the remaining source-material verification.
+
+## Field feedback
+
+Have a question or a useful field-evaluation observation? [Report an issue or share feedback](https://github.com/Jim-dc95811/The_ScreenTransporter/issues). Include the presenter and viewer devices, network type and what happened; do not include private or sensitive content.
 
