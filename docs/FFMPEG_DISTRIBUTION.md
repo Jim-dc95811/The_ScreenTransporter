@@ -4,7 +4,7 @@
 
 ## What is included
 
-The Windows broadcaster includes separate, unmodified vendor executables `system/tools/ffmpeg.exe` and `system/tools/ffprobe.exe`, identified by their bundled README as **9.1-essentials_build-www.gyan.dev** (64-bit static Windows build, GNU GPL version 3). The optional ScreenTransporter Windows receiver does not contain FFmpeg. The ScreenTransporter project's original source remains under its [MIT license](../LICENSE); FFmpeg and its linked components retain their own licenses.
+The Windows broadcaster includes separate vendor executables `system/tools/ffmpeg.exe` and `system/tools/ffprobe.exe`, identified by their bundled README as **9.1-essentials_build-www.gyan.dev** (64-bit static Windows build, GNU GPL version 3). The optional ScreenTransporter Windows receiver does not contain FFmpeg. The ScreenTransporter project's original source remains under its [MIT license](../LICENSE); FFmpeg and its linked components retain their own licenses.
 
 - [GNU GPLv3 license included with the binaries](third-party/ffmpeg/LICENSE.txt).
 - [Original vendor README and build configuration included with the binaries](third-party/ffmpeg/BUILD-README.txt).
