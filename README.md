@@ -1,10 +1,25 @@
 # The Screen Transporter
 
-**Draw a box. Share it with the room.**
+![One source, many screens: a Windows computer sends the same presentation to tablets and a phone through a local router.](docs/site-assets/one-source-many-screens.webp)
 
-[Public project website](https://jim-dc95811.github.io/The_ScreenTransporter/)
+**Draw a box. Go on air.**
 
-The Screen Transporter is a Windows-based, one-way, synchronized screen-region broadcast system for trusted local networks. It transports the presentation as it appears on screen rather than requiring viewers to own the application, file or source browser.
+Share what you see on your Windows computer with the people around you — on the screens they already have.
+
+The Screen Transporter is open-source Windows software that broadcasts a selected region and optional audio to compatible local viewing devices. The audience follows a shared playback timeline in a compatible browser or an optional Windows receiver. Viewers do not need the original file or application, and have no remote control of the presenter computer.
+
+**Current stage: burn-in / field evaluation.** The feature baseline is established; extended operation and practical compatibility are being evaluated. Production release qualification is not yet complete.
+
+[Public website](https://jim-dc95811.github.io/The_ScreenTransporter/) · [Four-page introduction (PDF)](https://drive.google.com/file/d/1GVz-0r7CcNiJNC7nLqHO3zJxzXqyhNAK/view) · [At a glance (PDF)](https://drive.google.com/file/d/1djzWIxKyQH6DKBxue77htU9pqDdoL_fa/view) · [User manual (PDF)](https://drive.google.com/file/d/1JUoo-ZbGZxeJPKfU4YSl_4fb-PS6xhv1/view) · [All literature and packages](https://drive.google.com/drive/folders/1wAkYtNiR0LUGzHRIi5retgSUcGXVwYhC)
+
+## Where it fits
+
+- Education and hands-on training: bring a lesson or demonstration to each viewer's screen.
+- Field demonstrations: show locally available material without a WAN connection.
+- Meetings, community and information displays: share authorized content without distributing source files.
+- Hardware reuse: make compatible existing phones, tablets and computers useful viewing devices.
+
+[Explore six illustrated application flyers](https://drive.google.com/file/d/1DqgOARujgq4Kn8w4JqtQ6feiMAUoY07W/view).
 
 ## How it works
 
@@ -14,19 +29,19 @@ The Screen Transporter is a Windows-based, one-way, synchronized screen-region b
 4. Confirm **Start broadcast**. The broadcaster minimizes, leaving a visible red boundary and live controls. Viewers join from compatible browsers, or use the optional dedicated Windows receiver.
 5. Use **Resync All** or **Stop** from the dashboard or live strip.
 
-The broadcaster uses a 720p/30 fps VP8/Opus stream with a common 10-second presentation delay. A laptop, local network/router and audience devices are sufficient for local presentation. Internet access is required only for content or services that need it, not for the LAN transport. The broadcaster has no embedded browser or document opener.
+The broadcaster uses a 720p/30 fps VP8/Opus stream with a common 10-second presentation delay. A Windows x64 broadcaster, trusted local network and compatible audience devices are needed for local presentation. Internet access is required only for content or services that need it, not for the LAN transport. The broadcaster has no embedded browser or document opener.
 
 ## Presenter privacy
 
 Only the confirmed screen rectangle is captured, including anything that subsequently overlaps it. Keep unrelated windows and notifications outside the region. System audio includes the entire default output mix, not just sound associated with the rectangle. The microphone is opt-in. No remote input, desktop fallback or automatic broadcasting. Normal operation keeps rolling media in memory rather than recording it to disk.
 
-The viewer service is HTTP on the selected private IPv4 interface (TCP 8834), not an Internet service. Reachable clients can watch without authentication. Use a trusted, appropriately isolated network; do not expose the viewer port publicly. Firewall preflight is read-only until the operator explicitly approves a scoped Private-network rule. See the [Theory of Operation](docs/THEORY_OF_OPERATION.md).
+The viewer service is HTTP on the selected private IPv4 interface (TCP 8834), not an Internet service. Reachable clients can watch without authentication or transport encryption. Use authorized, non-sensitive content. Use a trusted, appropriately isolated network; do not expose the viewer port publicly. Firewall preflight is read-only until the operator explicitly approves a scoped Private-network rule. See the [Theory of Operation](docs/THEORY_OF_OPERATION.md).
 
 ## Packages and project status
 
-- **Broadcaster:** one launcher and a system folder, containing the necessary Windows runtime. No publisher browser dependency.
-- **Optional Receiver:** a dedicated viewer-only Windows application; compatible ordinary browsers can be used instead.
-- **Source and engineering tests:** in this repository. A fresh standalone Windows build must pass the new repository's test workflow before a new package is designated for burn-in. A production release is not yet declared.
+- **[Compact Controls broadcaster (field-evaluation ZIP)](https://drive.google.com/file/d/1NRA6fTre8QdP2lJDenxpJQVmgTRhaYO0/view):** one launcher and a system folder, containing the necessary Windows runtime. No publisher browser dependency.
+- **[Optional receiver (field-evaluation ZIP)](https://drive.google.com/file/d/18o4n7o0BN4ZQvaQukiRjTIfb-dm3Pqv1/view):** a dedicated viewer-only Windows application; compatible ordinary browsers can be used instead.
+- **Source and engineering tests:** in this repository. Preserve the exact source and packaged build; qualify each intended deployment. For redistribution, review the [licensing and responsible use statement](https://drive.google.com/file/d/1m8bvbgTGwwQFwr-vExWKep3SkD-RQt2y/view). A production release is not yet declared.
 
 | Directory | Responsibility |
 | --- | --- |
@@ -37,3 +52,4 @@ The viewer service is HTTP on the selected private IPv4 interface (TCP 8834), no
 [Build and qualification](docs/BUILD_AND_TEST.md) · [Dependency and distribution policy](docs/DEPENDENCIES.md)
 
 Project source is under the [MIT License](LICENSE). Third-party runtime components retain their own terms.
+
