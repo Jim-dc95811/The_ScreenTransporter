@@ -4,7 +4,7 @@ import sys, hashlib
 d=Path(__file__).resolve().parent
 src=Path(sys.argv[1])
 base=src.read_text(encoding="utf-8")
-assert hashlib.sha256(src.read_bytes()).hexdigest()=="33214ffefe3597673aee8ab1cb5a7f9400b5449c46fd788fc6164551225ff64b", "Unexpected viewer bytes"
+assert hashlib.sha256(base.encode('utf-8')).hexdigest()=="33214ffefe3597673aee8ab1cb5a7f9400b5449c46fd788fc6164551225ff64b", "Unexpected viewer bytes"
 def rep(old,new,count=1):
  global base
  assert base.count(old)==count,(old[:100],base.count(old),count)

@@ -34,8 +34,14 @@ with tempfile.TemporaryDirectory(prefix="st-clock-smoke-") as d:
   state.start({"sid":sid,"mime":"video/webm;codecs=vp8,opus","quality":"Clock diagnostic smoke"})
   with state.lock:
    session=state.get(sid)
-   for i,chunk in enumerate(chunks):session.append(i,chunk,time.monotonic())
-   assert session.index.init and session.index.latest_media>45
+   for i,chunk in enumerate(chunks[:20]):session.append(i,chunk,time.monotonic())
+   assert session.index.init and session.index.latest_media>10
+  feed_stop=threading.Event()
+  def feed():
+   for i in range(20,len(chunks)):
+    if feed_stop.wait(.8):return
+    with state.lock:session.append(i,chunks[i],time.monotonic())
+  threading.Thread(target=feed,daemon=True).start()
   until(lambda:"ST_DIAG_PLAYING" in messages,75,"stable native media progression and CSV")
   assert p.wait(timeout=20)==0
   logs=set(logdir.glob("*.csv"))-before;assert len(logs)==1,logs
@@ -53,5 +59,6 @@ with tempfile.TemporaryDirectory(prefix="st-clock-smoke-") as d:
   assert int(samples[-1]["bytes_received"])>0
   print(f"PASS: actual CEF playback, host mute, group clock and direct WebM GETs; {len(samples)} eligible observations and {len(clocks)} clock samples, CSV validated.",flush=True)
  finally:
+  if "feed_stop" in locals():feed_stop.set()
   if p.poll() is None:p.kill();p.wait(timeout=10)
   srv.shutdown();srv.server_close()
