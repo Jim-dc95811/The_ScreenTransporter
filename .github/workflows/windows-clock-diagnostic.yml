@@ -1,0 +1,47 @@
+name: Windows clock diagnostic qualification
+on:
+  push:
+    branches: [clock-diagnostic-receiver]
+    paths: ['diagnostic-receiver/**', '.github/workflows/windows-clock-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 65
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and validate instrumented page from exact production viewer
+        shell: pwsh
+        run: |
+          python diagnostic-receiver/generate_diagnostic.py broadcaster/receiver/viewer.html
+          if ($LASTEXITCODE) { throw 'Diagnostic viewer derivation failed' }
+      - name: Provision FFmpeg for controlled test only
+        shell: pwsh
+        run: |
+          choco install ffmpeg --version=9.1.0 --yes --no-progress
+          if ($LASTEXITCODE) { throw 'FFmpeg installation failed' }
+      - name: Prepare pinned CEF SDK
+        shell: pwsh
+        run: ./diagnostic-receiver/build.ps1 -Stage prepare
+      - name: Compile diagnostic receiver and test read-only policy
+        shell: pwsh
+        run: ./diagnostic-receiver/build.ps1 -Stage compile
+      - name: Stage and verify native muted playback and CSV
+        shell: pwsh
+        run: ./diagnostic-receiver/build.ps1 -Stage smoke
+      - name: Export diagnostic application and test evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: clock-diagnostic-native-application
+          path: |
+            ${{ runner.temp }}/Screen-Transporter-Clock-Diagnostic-Windows-x64/system/runtime/bst_receiver.dll
+            ${{ runner.temp }}/Screen-Transporter-Clock-Diagnostic-Windows-x64/system/SHA256SUMS.txt
+            ${{ runner.temp }}/Screen-Transporter-Clock-Diagnostic-Windows-x64/logs/*.csv
+          if-no-files-found: error
