@@ -196,7 +196,13 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
       const CefString&,int) override{
     if(s_->origin().empty()||browser->GetMainFrame()->GetURL().ToString()!=s_->origin())return false;
     const auto m=message.ToString();
-    if(m.starts_with("ST_DIAG_ROW ")){s_->record(m.substr(12));return true;}
+    if(m.starts_with("ST_DIAG_ROW ")){
+      s_->record(m.substr(12));
+      if(!s_->test_url.empty()&&m.find(",sample,")!=std::string::npos){
+        std::printf("%s\n",m.c_str());std::fflush(stdout);
+      }
+      return true;
+    }
     if(m=="ST_DIAG_READY"){
       if(!s_->test_url.empty()){std::printf("ST_DIAG_READY\n");std::fflush(stdout);}
       return true;
@@ -206,9 +212,12 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
         std::printf("ST_DIAG_PLAYING\n");std::fflush(stdout);
         s_->test_passed=true;
         if(s_->window)s_->window->Close();
+      }else{
+        std::printf("ST_DIAG_PROOF_REJECTED log_failed=%d bytes=%zu muted=%d\n",s_->log_failed,s_->log_bytes,browser->GetHost()->IsAudioMuted());std::fflush(stdout);
       }
       return true;
     }
+    if(!s_->test_url.empty()){std::printf("CEF: %s\n",m.c_str());std::fflush(stdout);}
     return false;
   }
 

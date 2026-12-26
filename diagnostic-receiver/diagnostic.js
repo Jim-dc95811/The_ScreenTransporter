@@ -57,6 +57,7 @@ function diagSnapshot(event,clock=null,override=null){
   $("diagStats").textContent=diagSamples+" samples · "+diagHardSeeks+" hard seeks · "+diagSeg+" valid segments · "+diagClockCount+" clock samples";
   $("diagFrames").textContent=q?q.totalVideoFrames+" decoded · "+q.droppedVideoFrames+" dropped":"Frame counters unavailable";
   drawDiag();
+  if(diagSamples%5===0)console.log("ST_DIAG_STATE "+$("diagState").textContent+" | "+$("status").textContent+" | "+$("recovery").textContent+" | "+(ctx?.autoplayBlocked?"autoplay blocked":""));
   if(!diagProof&&eligible&&q?.totalVideoFrames>0){
     if(diagFirstMedia===null)diagFirstMedia=pos;
     if(pos-diagFirstMedia>1.5){diagProof=true;console.log("ST_DIAG_PLAYING");}

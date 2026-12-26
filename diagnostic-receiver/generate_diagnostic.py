@@ -13,7 +13,8 @@ rep('<title>The Screen Transporter — Viewer</title>','<title>Screen Transporte
 rep('</style></head><body><main>','''
 body{display:block;background:#101923}main{position:absolute;inset:0;width:100%;height:100%;margin:0;pointer-events:none}
 .video{width:100%;height:100%;aspect-ratio:auto}
-#diag{position:fixed;inset:0;overflow:auto;background:#111b27;z-index:100;pointer-events:auto;padding:18px;color:#eef4f8;font-family:Segoe UI,system-ui,sans-serif}
+#v{filter:brightness(0)}
+#diag{position:fixed;inset:0;overflow:auto;background:rgba(17,27,39,.97);z-index:100;pointer-events:auto;padding:18px;color:#eef4f8;font-family:Segoe UI,system-ui,sans-serif}
 #diag h1{font-size:24px;letter-spacing:-.4px}#diag .diaghead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 #diag .muted{font-size:12px;color:#aebdcb}#diag .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
 #diag .card{padding:12px;background:#1a2a3a;border:1px solid #35495c;border-radius:8px}#diag strong{display:block;font-size:23px;font-variant-numeric:tabular-nums;margin-top:4px}

@@ -27,19 +27,19 @@ with tempfile.TemporaryDirectory(prefix="st-clock-smoke-") as d:
   raise TimeoutError(what)
  try:
   until(lambda:"ST_DIAG_READY" in messages,45,"diagnostic waiting page")
-  data=subprocess.run(["ffmpeg","-nostdin","-v","error","-f","lavfi","-i","testsrc2=size=320x180:rate=15","-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t","55","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-g","30","-lag-in-frames","0","-c:a","libopus","-f","webm","-live","1","-cluster_time_limit","1000","pipe:1"],capture_output=True,check=True,timeout=80).stdout
+  data=subprocess.run(["ffmpeg","-nostdin","-v","error","-f","lavfi","-i","testsrc2=size=320x180:rate=15","-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t","85","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-g","30","-lag-in-frames","0","-c:a","libopus","-f","webm","-live","1","-cluster_time_limit","1000","pipe:1"],capture_output=True,check=True,timeout=80).stdout
   order=WebMOrder();chunks=order.feed(data);order.finish()
   assert order.clusters>=30
   sid="clock-smoke-0001"
   state.start({"sid":sid,"mime":"video/webm;codecs=vp8,opus","quality":"Clock diagnostic smoke"})
   with state.lock:
    session=state.get(sid)
-   for i,chunk in enumerate(chunks[:20]):session.append(i,chunk,time.monotonic())
-   assert session.index.init and session.index.latest_media>10
+   for i,chunk in enumerate(chunks[:30]):session.append(i,chunk,time.monotonic())
+   assert session.index.init and session.index.latest_media>15
   feed_stop=threading.Event()
   def feed():
-   for i in range(20,len(chunks)):
-    if feed_stop.wait(.8):return
+   for i in range(30,len(chunks)):
+    if feed_stop.wait(.45):return
     with state.lock:session.append(i,chunks[i],time.monotonic())
   threading.Thread(target=feed,daemon=True).start()
   until(lambda:"ST_DIAG_PLAYING" in messages,75,"stable native media progression and CSV")
@@ -58,6 +58,11 @@ with tempfile.TemporaryDirectory(prefix="st-clock-smoke-") as d:
   assert any(r["clock_sample_accepted"]=="1" for r in clocks)
   assert int(samples[-1]["bytes_received"])>0
   print(f"PASS: actual CEF playback, host mute, group clock and direct WebM GETs; {len(samples)} eligible observations and {len(clocks)} clock samples, CSV validated.",flush=True)
+ except Exception:
+  for log in sorted(set(logdir.glob("*.csv"))-before):
+   print("Latest CSV:",log.name,flush=True)
+   print("\n".join(log.read_text(encoding="utf-8").splitlines()[-15:]),flush=True)
+  raise
  finally:
   if "feed_stop" in locals():feed_stop.set()
   if p.poll() is None:p.kill();p.wait(timeout=10)
