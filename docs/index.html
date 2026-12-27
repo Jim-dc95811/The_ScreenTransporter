@@ -71,7 +71,8 @@
 .related-projects{padding:42px 0;background:var(--wash);border-top:1px solid var(--line)}
 .related-projects h2{font-size:clamp(24px,3vw,32px);line-height:1.2;margin:0 0 12px}
 .related-projects .shared-mission{max-width:50rem;color:var(--muted);margin:0 0 22px}
-.related-projects .related-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.related-projects .related-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.related-projects .related-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .related-projects .related-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:20px;background:var(--paper);border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink)}
 .related-projects .related-card:hover{border-color:var(--accent)}
 .related-projects .related-card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
@@ -134,14 +135,15 @@
 
 <section id="on-demand-broadcast" class="section problem-section"><div class="shell">
 <h2>Your own broadcast station — beyond the room.</h2>
-<p class="section-intro">Imagine showing a video to a client across town, or letting family across the country watch a live event. Send them a viewing link; they open it in a browser and hit play. No third-party streaming account or cloud video upload.</p>
+<p class="section-intro">Imagine showing a video to a client across town, or letting family across the country watch a live event. That idea has now become a separate free software package: <a href="https://jim-dc95811.github.io/The-Internet-ScreenTransporter/"><strong>ScreenTransporter HTTPS Internet Edition</strong></a>. It sends live picture and sound directly to one remote Windows receiver, without a third-party streaming account or cloud video upload.</p>
 <div class="require-grid">
-<article class="require-item"><h3>Present from your own VM</h3><p>A dedicated Windows 11 VM on the internet-capable side of <a href="https://jim-dc95811.github.io/Windows10_Refurbishing/#on-demand-broadcast">Shield 11</a> hosts the authorized presentation.</p></article>
-<article class="require-item"><h3>Invite your audience</h3><p>A separately secured browser-facing service makes the invited viewer's link reachable at the edge router.</p></article>
+<article class="require-item"><h3>Broadcast from your own PC</h3><p>The Internet Edition broadcaster shares your selected screen region and audio from a Windows computer.</p></article>
+<article class="require-item"><h3>Watch from another location</h3><p>One remote Windows receiver connects over HTTPS and uses its own adjustable playback buffer.</p></article>
 <article class="require-item"><h3>Close the viewing window</h3><p>Keep the saved forwarding rule off by default. Enable it only for the intended session; stop the broadcast and disable it immediately afterward.</p></article>
 </div>
 <p class="deployment-note"><strong>Preferred port translation:</strong> Check the <a href="https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml">IANA port registry</a> and local network policy, then choose an administrator-approved, unused external port that avoids conflicting assigned or reserved services. Translate it to the secured service's internal port; the numbers need not match. Give viewers only the public-facing link; the internal port stays in the administrator's configuration. Separate saved rules can serve different authorized audiences or dedicated VMs. Keep each rule disabled except during its intended session. A port number is not an access control.</p>
-<p class="require-note"><strong>Proposed deployment, not a released or tested WAN feature.</strong> The present ScreenTransporter viewer service is LAN-only HTTP (TCP 8834) with no login or encryption. Do not forward it directly to the internet. Private off-site viewing would require a separately secured, authenticated and encrypted viewing gateway and site validation. The software and local broadcast setup remain unchanged.</p>
+<p class="require-note"><strong>Successfully field-tested December 27, 2026.</strong> The experimental Internet Edition delivered synchronized picture and sound from a fiber-connected broadcaster to a Starlink-connected receiver. It encrypts the connection, but does not authenticate individual viewers; use non-sensitive test content. This is a separate edition, not an Internet upgrade to the LAN broadcaster. Keep the LAN-only HTTP service on the local network.</p>
+<p><a class="btn primary" href="https://jim-dc95811.github.io/The-Internet-ScreenTransporter/">Explore the HTTPS Internet Edition &rarr;</a></p>
 <a href="https://jim-dc95811.github.io/Windows10_Refurbishing/#on-demand-broadcast">See how Shield 11 separates the internet-facing VM from the older PCs ↗</a>
 </div></section>
 
@@ -200,6 +202,7 @@
     <h2 id="related-projects-title">Related Projects</h2>
     <p class="shared-mission">We develop free software and practical solutions that give ordinary computer hardware extraordinary new capabilities. We solve real-world problems, reuse equipment whenever possible, reduce dependence on internet connectivity, and openly share our software, engineering knowledge and documentation so others can build upon it.</p>
     <div class="related-grid">
+      <a class="related-card" href="https://jim-dc95811.github.io/The-Internet-ScreenTransporter/"><span class="related-name">ScreenTransporter HTTPS Internet Edition &rarr;</span><span class="related-description">Broadcast live picture and sound directly to one remote receiver over HTTPS, without a third-party streaming service. Field-tested from fiber to Starlink.</span></a>
       <a class="related-card" href="https://jim-dc95811.github.io/Windows10_Refurbishing/"><span class="related-name">Windows 10 Refurbishing &rarr;</span><span class="related-description">Give an older Windows 10 computer a second life as a dedicated offline appliance, or preserve its applications with Shield 11.</span></a>
       <a class="related-card" href="https://jim-dc95811.github.io/PC-P25-Receiver-and-GPS-Map-Plotter/"><span class="related-name">PC P25 Appliance &rarr;</span><span class="related-description">Turn a Windows computer and radio receiver into a receive-only GPS mapping and offline navigation appliance.</span></a>
     </div>
