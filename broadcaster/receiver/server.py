@@ -285,6 +285,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError, ssl.SSLError):
+            self.close_connection = True
+
     def send(self, status, data=b"", ctype="application/octet-stream", extra=None):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
@@ -382,10 +388,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError:
                 raise RequestError(400, "Invalid request target or query")
             self.validate_context(method, u.path)
-            if self.server.internet:
+            if self.server.internet and method == "GET" and u.path in ("/","/index.html","/filing-lady.webp","/api/presentation","/api/live","/api/init","/api/read"):
                 result = self.server.internet.authorize(self.headers)
                 if result != 200:
-                    raise RequestError(result, "Pairing required" if result == 403 else "One receiver is already connected; retry after 20 seconds")
+                    raise RequestError(result, "Use the ScreenTransporter Internet Receiver" if result == 403 else "One receiver is already connected; retry after 20 seconds")
             def parameters(required=(), optional=()):
                 if not set(required) <= q.keys() or not q.keys() <= set(required) | set(optional):
                     raise RequestError(400, "Unexpected or missing query parameter")
