@@ -1,12 +1,12 @@
-name: Standalone Windows engineering validation
+name: ScreenTransporter experimental WAN build
 on:
   push:
-    branches: [main]
+    branches: [experimental/wan-test-2026-12-27]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: screen-transporter-windows
+  group: screen-transporter-wan-test
   cancel-in-progress: false
 jobs:
   broadcaster:
@@ -30,6 +30,20 @@ jobs:
       - name: Build and validate broadcaster
         shell: pwsh
         run: ./broadcaster/build.ps1
+      - name: Prepare broadcaster WAN-test overlay
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'WAN-Broadcaster-Overlay'
+          New-Item -ItemType Directory "$stage/system/receiver" -Force | Out-Null
+          Copy-Item broadcaster/appliance.py,broadcaster/engine.py "$stage/system/"
+          Copy-Item broadcaster/receiver/server.py "$stage/system/receiver/"
+          Copy-Item 'broadcaster/Start ScreenTransporter WAN Test.bat' $stage
+          Copy-Item WAN-TEST.md $stage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenTransporter-WAN-Broadcaster-Overlay
+          path: ${{ runner.temp }}/WAN-Broadcaster-Overlay
+          if-no-files-found: error
       - name: Test evidence only
         if: always()
         uses: actions/upload-artifact@v4
@@ -68,8 +82,21 @@ jobs:
       - name: Stage and test two native receiver windows
         shell: pwsh
         run: ./receiver/build.ps1 -Stage smoke
+      - name: Prepare receiver WAN-test overlay
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'WAN-Receiver-Overlay'
+          New-Item -ItemType Directory "$stage/system/runtime" -Force | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/Screen-Transporter-Receiver-Windows-x64/system/runtime/bst_receiver.dll" "$stage/system/runtime/"
+          Copy-Item WAN-TEST.md $stage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenTransporter-WAN-Receiver-Overlay
+          path: ${{ runner.temp }}/WAN-Receiver-Overlay
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: receiver-engineering-evidence
           path: ${{ runner.temp }}/Screen-Transporter-Receiver-Windows-x64/system/SHA256SUMS.txt
           if-no-files-found: error
+
