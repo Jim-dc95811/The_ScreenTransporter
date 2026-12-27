@@ -1,12 +1,12 @@
 # ScreenTransporter
 
+**ScreenTransporter is a free, open-source software package you use with a Windows computer and a Wi-Fi router to create your own desktop broadcast station.**
+
+Broadcast a selected area of your screen, with optional audio, to compatible phones, tablets and computers on your local network. Viewers join through a compatible web browser or the optional Windows receiver. They follow a shared playback timeline without needing the original file or application or controlling the presenter computer.
+
 ![One source, many screens: a Windows computer sends the same presentation to tablets and a phone through a local router.](docs/site-assets/one-source-many-screens.webp)
 
 **Draw a box. Go on air.**
-
-Share what you see on your Windows computer with the people around you — on the screens they already have.
-
-ScreenTransporter is open-source Windows software that broadcasts a selected region and optional audio to compatible local viewing devices. The audience follows a shared playback timeline in a compatible browser or an optional Windows receiver. Viewers do not need the original file or application, and have no remote control of the presenter computer.
 
 **Current stage: burn-in / field evaluation.** The feature baseline is established; extended operation and practical compatibility are being evaluated. Production release qualification is not yet complete.
 
