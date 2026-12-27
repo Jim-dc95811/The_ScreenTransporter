@@ -256,7 +256,7 @@ class WindowDelegate final : public CefWindowDelegate{
     CefRefPtr<Controls> controls=new Controls(s_);
     s_->address=CefTextfield::CreateTextfield(controls);
     s_->address->SetPlaceholderText("Broadcaster LAN or public IPv4 address : port");
-    if(!s_->internet_url.empty()){s_->address->SetText("Paired HTTPS Internet session");s_->address->SetReadOnly(true);}
+    if(!s_->internet_url.empty()){s_->address->SetText("HTTPS Internet connection");s_->address->SetReadOnly(true);}
     if(!s_->settings.empty()){std::ifstream in(s_->settings);std::string saved;
       if(std::getline(in,saved)){auto url=receiver::normalize(saved);if(url)s_->address->SetText(*url);}}
     s_->bar->AddChildView(s_->address);row->SetFlexForView(s_->address,1);
