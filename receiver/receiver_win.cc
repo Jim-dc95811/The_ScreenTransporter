@@ -36,7 +36,7 @@ constexpr auto kTitle = "ScreenTransporter Receiver - WAN TEST";
 struct State {
   std::mutex mutex;
   std::string base, test_url;
-  bool full=false, test_passed=false, closing=false;
+  bool full=false, test_passed=false, closing=false, wan_test=false;
   std::filesystem::path settings;
   CefRefPtr<CefWindow> window;
   CefRefPtr<CefPanel> bar;
@@ -142,11 +142,31 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
     if(!s_->test_url.empty()){
       // Test-only observers run against the loopback fixture; no production
       // page modification, injected bridge or native messaging API.
+      if(!s_->wan_test){
+        frame->ExecuteJavaScript(R"JS((()=>{
+        let waiting=false, first=null, done=false;
+        const timer=setInterval(()=>{
+          const art=document.querySelector('#waitingArt'), v=document.querySelector('video');
+          if(art&&!art.hidden&&art.offsetWidth&&!waiting){waiting=true;console.log('BST_RECEIVER_LOBBY');}
+          if(!v||v.paused||v.muted||v.readyState<2)return;
+          if(!v.getVideoPlaybackQuality||v.getVideoPlaybackQuality().totalVideoFrames<1)return;
+          if(!MediaSource.isTypeSupported('video/webm; codecs="vp8,opus"'))return;
+          if(first===null)first=v.currentTime;
+          if(!done&&v.currentTime-first>1.5){done=true;clearInterval(timer);console.log('BST_RECEIVER_PLAY');}
+        },200);
+        })())JS",url,0);
+        return;
+      }
       frame->ExecuteJavaScript(R"JS((()=>{
-      let waiting=false, first=null, wall=0, frames=0, lastGood=0, previous=null, done=false;
+      let waiting=false, first=null, wall=0, frames=0, lastGood=0, previous=null, done=false, lastReport=0;
       const timer=setInterval(()=>{
         const art=document.querySelector('#waitingArt'), v=document.querySelector('video'), now=performance.now();
         if(art&&!art.hidden&&art.offsetWidth&&!waiting){waiting=true;console.log('BST_RECEIVER_LOBBY');}
+        if(v&&now-lastReport>=2000){
+          let buffer=0;for(let i=0;i<v.buffered.length;i++)if(v.currentTime>=v.buffered.start(i)-.1&&v.currentTime<=v.buffered.end(i))buffer=v.buffered.end(i)-v.currentTime;
+          console.log('BST_RECEIVER_WAN_SAMPLE t='+v.currentTime.toFixed(2)+' buffered='+buffer.toFixed(2)+' paused='+v.paused+' state='+v.readyState);
+          lastReport=now;
+        }
         if(!v||v.paused||v.muted||v.readyState<2){
           if(first!==null&&now-lastGood>1200){first=null;previous=null;}return;
         }
@@ -173,6 +193,7 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
       const CefString&,int) override{
     if(s_->test_url.empty()||browser->GetMainFrame()->GetURL().ToString()!=s_->test_url)return false;
     const auto m=message.ToString();
+    if(s_->wan_test&&m.starts_with("BST_RECEIVER_WAN_SAMPLE ")){std::printf("%s\n",m.c_str());std::fflush(stdout);return true;}
     if(m=="BST_RECEIVER_LOBBY"||m=="BST_RECEIVER_PLAY"){
       std::printf("%s\n",m.c_str());std::fflush(stdout);
       // Exercise native fullscreen transitions before clean shutdown.
@@ -278,8 +299,10 @@ CEF_BOOTSTRAP_EXPORT int RunConsoleMain(int argc,char* argv[],void* sandbox_info
   if(!sandbox_info){std::fprintf(stderr,"CEF sandbox required.\n");return 2;}
   auto s=std::make_shared<State>();
   if(argc==2){
-    std::string v=argv[1];if(!v.starts_with("--self-test="))return 2;
-    auto url=receiver::normalize(v.substr(12));
+    std::string v=argv[1];
+    s->wan_test=v.starts_with("--self-test-wan=");
+    if(!s->wan_test&&!v.starts_with("--self-test="))return 2;
+    auto url=receiver::normalize(v.substr(s->wan_test?16:12));
     if(!url||!url->starts_with("http://127.0.0.1:"))return 2;s->test_url=*url;
   }else if(argc!=1)return 2;
   // Only a last address is persisted. Each run gets its own temporary CEF profile.
