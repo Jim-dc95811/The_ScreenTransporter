@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import re
 import socket
+import ssl
 import threading
 import time
 from urllib.parse import urlsplit, parse_qs
@@ -346,6 +347,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             valid.add(self.server.wan_endpoint)
             if self.server.wan_endpoint.endswith(":80"):
                 valid.add(self.server.wan_endpoint.removesuffix(":80"))
+        if self.server.internet:
+            valid = {self.server.internet.endpoint}
         if host not in valid:
             raise RequestError(403, "Host is not a configured local address")
         # Browser API requests must be same-origin. Direct native clients
@@ -355,9 +358,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if len(origins) > 1 or len(sites) > 1:
             raise RequestError(400, "Ambiguous browser context")
         if path.startswith("/api/"):
-            if origins and origins[0] != "http://" + host:
+            scheme = "https://" if self.server.internet else "http://"
+            if origins and origins[0] != scheme + host:
                 # Default HTTP port is omitted in browser origins.
-                if not host.endswith(":80") or origins[0] != "http://" + host.removesuffix(":80"):
+                if self.server.internet or not host.endswith(":80") or origins[0] != scheme + host.removesuffix(":80"):
                     raise RequestError(403, "Cross-origin API request denied")
             if sites and sites[0] not in ("same-origin", "none"):
                 raise RequestError(403, "Cross-site API request denied")
@@ -378,6 +382,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError:
                 raise RequestError(400, "Invalid request target or query")
             self.validate_context(method, u.path)
+            if self.server.internet:
+                result = self.server.internet.authorize(self.headers)
+                if result != 200:
+                    raise RequestError(result, "Pairing required" if result == 403 else "One receiver is already connected; retry after 20 seconds")
             def parameters(required=(), optional=()):
                 if not set(required) <= q.keys() or not q.keys() <= set(required) | set(optional):
                     raise RequestError(400, "Unexpected or missing query parameter")
@@ -471,10 +479,12 @@ class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, state, capture, viewer_port=8824, max_connections=None, viewer_hosts=(), wan_endpoint=None):
+    def __init__(self, address, state, capture, viewer_port=8824, max_connections=None, viewer_hosts=(), wan_endpoint=None, internet=None):
         if capture:
             raise ValueError("The audience server is read-only.")
         self.state, self.capture, self.viewer_port = state, False, viewer_port
+        self.internet = internet
+        if internet: state.mode = "independent"
         self.viewer_hosts = {socket.gethostname().lower(), *viewer_hosts}
         self.wan_endpoint = parse_wan_endpoint(wan_endpoint) if wan_endpoint is not None else None
         limit = max_connections if max_connections is not None else (CAPTURE_CONNECTIONS if capture else VIEWER_CONNECTIONS)
@@ -487,7 +497,7 @@ class Server(http.server.ThreadingHTTPServer):
         if not self.slots.acquire(blocking=False):
             try:
                 request.settimeout(0.1)
-                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\nRetry-After: 1\r\n\r\n")
+                if not self.internet: request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\nRetry-After: 1\r\n\r\n")
             except OSError:
                 pass
             finally:
@@ -501,6 +511,13 @@ class Server(http.server.ThreadingHTTPServer):
 
     def process_request_thread(self, request, client_address):
         try:
+            if self.internet:
+                try:
+                    request.settimeout(8)
+                    request = self.internet.context.wrap_socket(request, server_side=True)
+                except (OSError, ssl.SSLError):
+                    self.shutdown_request(request)
+                    return
             super().process_request_thread(request, client_address)
         finally:
             self.slots.release()
