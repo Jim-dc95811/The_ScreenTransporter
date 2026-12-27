@@ -26,7 +26,7 @@ from lan import bindable
 
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/"receiver"))
-from server import State, Server
+from server import State, Server, parse_wan_endpoint
 from join_qr import qr_png
 WIDTH,HEIGHT,FPS,RATE=1280,720,30,44100
 FRAME_BYTES=WIDTH*HEIGHT*4
@@ -332,12 +332,12 @@ class SessionRun:
             self.finished.set()
 
 class Appliance:
-    def __init__(self,host,port=8834):
+    def __init__(self,host,port=8834,*,wan_endpoint=None):
         ip=ipaddress.IPv4Address(host)
         require(ip.is_loopback or any(ip in ipaddress.IPv4Network(n) for n in
                 ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16")),"Choose an assigned private LAN address.")
         require(bindable(host),"Selected interface is not assigned.")
-        self.state=State();self.server=Server((host,port),self.state,False)
+        self.state=State();self.server=Server((host,port),self.state,False,wan_endpoint=wan_endpoint)
         threading.Thread(target=self.server.serve_forever,daemon=True).start()
         self.url=f"http://{host}:{self.server.server_port}/"
         self.active=None
@@ -350,3 +350,4 @@ class Appliance:
         if self.active and not self.active.finished.is_set():
             self.active.stop();self.active.finished.wait(50)
         self.server.shutdown();self.server.server_close()
+
