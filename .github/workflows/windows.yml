@@ -30,19 +30,136 @@ jobs:
       - name: Build and validate broadcaster
         shell: pwsh
         run: ./broadcaster/build.ps1
-      - name: Prepare broadcaster WAN-test overlay
+      - name: Prepare standalone experimental broadcaster folder
         shell: pwsh
         run: |
-          $stage = Join-Path $env:RUNNER_TEMP 'WAN-Broadcaster-Overlay'
-          New-Item -ItemType Directory "$stage/system/receiver" -Force | Out-Null
-          Copy-Item broadcaster/appliance.py,broadcaster/engine.py "$stage/system/"
-          Copy-Item broadcaster/receiver/server.py "$stage/system/receiver/"
-          Copy-Item 'broadcaster/Start ScreenTransporter WAN Test.bat' $stage
-          Copy-Item WAN-TEST.md $stage
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:RUNNER_TEMP 'The Screen Transporter'
+          $stage = Join-Path $env:RUNNER_TEMP 'WAN-Broadcaster-Package'
+          New-Item -ItemType Directory $stage -Force | Out-Null
+          $folder = Join-Path $stage 'ScreenTransporter WAN Broadcaster'
+          Copy-Item $package $folder -Recurse
+          $tools = Join-Path $folder 'system/tools'
+          # Do not redistribute the vendor GPL binaries in this artifact.
+          # The bundled interpreter retrieves the exact vendor build on first launch.
+          Remove-Item "$tools/ffmpeg.exe","$tools/ffprobe.exe" -Force
+          @'
+          """Download the pinned FFmpeg vendor package on first launch."""
+          import hashlib
+          from pathlib import Path
+          import shutil
+          import sys
+          import tempfile
+          import urllib.request
+          import zipfile
+
+          URL = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip"
+          ARCHIVE_SHA = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
+          FILES = {
+              "ffmpeg.exe": "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07",
+              "ffprobe.exe": "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08",
+          }
+          TOOLS = Path(__file__).resolve().parent / "tools"
+
+          def sha(path):
+              with path.open("rb") as f:
+                  return hashlib.file_digest(f, "sha256").hexdigest()
+
+          def prepare():
+              if all((TOOLS / n).is_file() and sha(TOOLS / n) == h for n, h in FILES.items()):
+                  return
+              print("Downloading FFmpeg 9.1 Essentials directly from Gyan's official release (114 MB)...", flush=True)
+              TOOLS.mkdir(parents=True, exist_ok=True)
+              with tempfile.TemporaryDirectory(prefix="screen-transporter-ffmpeg-") as tmp:
+                  tmp = Path(tmp)
+                  archive = tmp / "ffmpeg.zip"
+                  req = urllib.request.Request(URL, headers={"User-Agent": "ScreenTransporter-WAN-Test/1.0"})
+                  with urllib.request.urlopen(req, timeout=90) as src, archive.open("wb") as out:
+                      shutil.copyfileobj(src, out)
+                  if sha(archive) != ARCHIVE_SHA:
+                      raise RuntimeError("FFmpeg vendor archive checksum mismatch.")
+                  print("Vendor archive verified. Installing in this folder only...", flush=True)
+                  with zipfile.ZipFile(archive) as z:
+                      for name, expected in FILES.items():
+                          members = [m for m in z.infolist() if not m.is_dir() and m.filename.endswith("/bin/" + name)]
+                          if len(members) != 1:
+                              raise RuntimeError("Unexpected vendor archive layout: " + name)
+                          with z.open(members[0]) as src, (tmp / name).open("wb") as dst:
+                              shutil.copyfileobj(src, dst)
+                          if sha(tmp / name) != expected:
+                              raise RuntimeError("Unexpected vendor binary checksum: " + name)
+                      for name in FILES:
+                          shutil.copy2(tmp / name, TOOLS / name)
+                      for name in ("LICENSE", "README.txt"):
+                          matches = [m for m in z.infolist() if not m.is_dir() and m.filename.rsplit("/", 1)[-1] == name]
+                          if len(matches) == 1:
+                              with z.open(matches[0]) as src, (TOOLS / name).open("wb") as dst:
+                                  shutil.copyfileobj(src, dst)
+              print("FFmpeg ready. This download is not repeated on later launches.", flush=True)
+
+          if __name__ == "__main__":
+              try:
+                  prepare()
+              except Exception as e:
+                  print("FFmpeg setup failed:", e, file=sys.stderr)
+                  sys.exit(1)
+          '@ | Set-Content -LiteralPath "$folder/system/prepare_ffmpeg.py" -Encoding utf8
+          Remove-Item "$folder/Start The Screen Transporter.bat" -Force
+          @'
+          @echo off
+          setlocal
+          cd /d "%~dp0"
+          if not exist "%~dp0system\python\pythonw.exe" (
+            echo Extract the complete ScreenTransporter WAN Broadcaster folder first.
+            pause
+            exit /b 1
+          )
+          if not exist "%~dp0system\tools\ffmpeg.exe" goto setup
+          if not exist "%~dp0system\tools\ffprobe.exe" goto setup
+          goto launch
+          :setup
+          "%~dp0system\python\python.exe" "%~dp0system\prepare_ffmpeg.py"
+          if errorlevel 1 (
+            echo FFmpeg setup failed. Check your Internet connection and try again.
+            pause
+            exit /b 1
+          )
+          :launch
+          start "" "%~dp0system\python\pythonw.exe" "%~dp0system\appliance.py" --wan-test
+          '@ | Set-Content -LiteralPath "$folder/Start ScreenTransporter WAN Broadcaster.bat" -Encoding ascii
+          @'
+          ScreenTransporter WAN Broadcaster - EXPERIMENTAL Windows x64
+          Extract this ZIP as a NEW folder. Double-click Start ScreenTransporter WAN Broadcaster.bat.
+          On first launch, the launcher downloads the exact verified Gyan FFmpeg 9.1 Essentials
+          build directly from its vendor (114 MB). Python is already included. Nothing is installed
+          system-wide and no existing ScreenTransporter folder is needed.
+          Enter your router's public IPv4 address and external port in the WAN Test dialog.
+          The local LAN audience address and internal port 8834 remain unchanged.
+          Only the configured external authority is added to the existing Host checks.
+          No changes are made to firewall or router settings. Use non-sensitive test media.
+          This is an experimental package, not a production release.
+          '@ | Set-Content -LiteralPath "$folder/README.txt" -Encoding utf8
+          Copy-Item "$folder/README.txt" "$folder/system/README.md" -Force
+          # Exercise the actual shipped first-launch setup, from an empty tool directory.
+          & "$folder/system/python/python.exe" "$folder/system/prepare_ffmpeg.py"
+          if ($LASTEXITCODE) { throw 'First-launch FFmpeg setup failed' }
+          & "$tools/ffmpeg.exe" -version
+          if ($LASTEXITCODE) { throw 'First-launch FFmpeg executable failed' }
+          & "$tools/ffprobe.exe" -version
+          if ($LASTEXITCODE) { throw 'First-launch FFprobe executable failed' }
+          Remove-Item "$tools/ffmpeg.exe","$tools/ffprobe.exe" -Force
+          Add-Content "$folder/system/WINDOWS_GATE.txt" "WAN_STANDALONE_FIRST_LAUNCH_FFMPEG=PASS"
+          Remove-Item "$folder/system/SHA256SUMS.txt" -Force
+          Get-ChildItem $folder -Recurse -File | Sort-Object FullName | ForEach-Object {
+            $rel = $_.FullName.Substring($folder.Length+1).Replace('\','/')
+            "$((Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower())  $rel"
+          } | Set-Content "$folder/system/SHA256SUMS.txt" -Encoding utf8
+          if (!(Test-Path "$folder/system/tools/region_audio.exe")) { throw 'Missing native audio helper' }
+          if ((Test-Path "$tools/ffmpeg.exe") -or (Test-Path "$tools/ffprobe.exe")) { throw 'Vendor binaries must not be uploaded' }
       - uses: actions/upload-artifact@v4
         with:
-          name: ScreenTransporter-WAN-Broadcaster-Overlay
-          path: ${{ runner.temp }}/WAN-Broadcaster-Overlay
+          name: ScreenTransporter-WAN-Broadcaster
+          path: ${{ runner.temp }}/WAN-Broadcaster-Package
           if-no-files-found: error
       - name: Test evidence only
         if: always()
@@ -82,17 +199,37 @@ jobs:
       - name: Stage and test two native receiver windows
         shell: pwsh
         run: ./receiver/build.ps1 -Stage smoke
-      - name: Prepare receiver WAN-test overlay
+      - name: Prepare standalone experimental receiver folder
         shell: pwsh
         run: |
-          $stage = Join-Path $env:RUNNER_TEMP 'WAN-Receiver-Overlay'
-          New-Item -ItemType Directory "$stage/system/runtime" -Force | Out-Null
-          Copy-Item "$env:RUNNER_TEMP/Screen-Transporter-Receiver-Windows-x64/system/runtime/bst_receiver.dll" "$stage/system/runtime/"
-          Copy-Item WAN-TEST.md $stage
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:RUNNER_TEMP 'Screen-Transporter-Receiver-Windows-x64'
+          $stage = Join-Path $env:RUNNER_TEMP 'WAN-Receiver-Package'
+          New-Item -ItemType Directory $stage -Force | Out-Null
+          $folder = Join-Path $stage 'ScreenTransporter WAN Receiver'
+          Copy-Item $package $folder -Recurse
+          Rename-Item "$folder/Start The Screen Transporter Receiver.bat" 'Start ScreenTransporter WAN Receiver.bat'
+          @'
+          ScreenTransporter WAN Receiver - EXPERIMENTAL Windows x64
+          Extract the complete ZIP as a NEW folder. Double-click Start ScreenTransporter WAN Receiver.bat.
+          Enter your broadcaster's public or private IPv4 address with its port, or the complete HTTP URL.
+          The title shows WAN TEST. The bundled CEF runtime is the pinned, tested browser runtime.
+          No Python, FFmpeg or old ScreenTransporter installation is required.
+          This is an experimental package, not a production release.
+          '@ | Set-Content -LiteralPath "$folder/README.txt" -Encoding utf8
+          Copy-Item "$folder/README.txt" "$folder/system/README.md" -Force
+          Remove-Item "$folder/system/SHA256SUMS.txt" -Force
+          Get-ChildItem $folder -Recurse -File | Sort-Object FullName | ForEach-Object {
+            $rel = $_.FullName.Substring($folder.Length+1).Replace('\','/')
+            "$((Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower())  $rel"
+          } | Set-Content "$folder/system/SHA256SUMS.txt" -Encoding ascii
+          foreach ($file in @('bst_receiver.exe','bst_receiver.dll','libcef.dll','icudtl.dat')) {
+            if (!(Test-Path "$folder/system/runtime/$file")) { throw "Missing receiver runtime file: $file" }
+          }
       - uses: actions/upload-artifact@v4
         with:
-          name: ScreenTransporter-WAN-Receiver-Overlay
-          path: ${{ runner.temp }}/WAN-Receiver-Overlay
+          name: ScreenTransporter-WAN-Receiver
+          path: ${{ runner.temp }}/WAN-Receiver-Package
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
