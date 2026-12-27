@@ -12,8 +12,8 @@ inline std::optional<unsigned> decimal(std::string_view value, unsigned limit) {
   if(result.ec!=std::errc{} || result.ptr!=value.data()+value.size() || n>limit) return {};
   return n;
 }
-// Accept the printed LAN viewer URL or a canonical private IPv4 address. No DNS,
-// paths, credentials, unusual address spellings, or Internet navigation.
+// WAN experiment: accept canonical private or public unicast IPv4 endpoints.
+// This does not grant general browser navigation or publisher access.
 inline std::optional<std::string> normalize(std::string_view value) {
   while(!value.empty() && (value.front()==' '||value.front()=='\t'||value.front()=='\r'||value.front()=='\n')) value.remove_prefix(1);
   while(!value.empty() && (value.back()==' '||value.back()=='\t'||value.back()=='\r'||value.back()=='\n')) value.remove_suffix(1);
@@ -35,7 +35,13 @@ inline std::optional<std::string> normalize(std::string_view value) {
   }
   bool allowed=octets[0]==10||(octets[0]==172&&octets[1]>=16&&octets[1]<=31)||
     (octets[0]==192&&octets[1]==168)||(octets[0]==127&&octets[1]==0&&octets[2]==0&&octets[3]==1);
-  if(!allowed)return {};
+  const auto a=octets[0], b=octets[1], c=octets[2];
+  bool public_unicast=a>0&&a<224&&a!=127&&
+    !(a==100&&b>=64&&b<=127)&&!(a==169&&b==254)&&
+    !(a==192&&b==0&&(c==0||c==2))&&!(a==192&&b==88&&c==99)&&
+    !(a==198&&(b==18||b==19))&&!(a==198&&b==51&&c==100)&&
+    !(a==203&&b==0&&c==113);
+  if(!allowed&&!public_unicast)return {};
   return "http://"+std::string(host)+(*port==80?"":":"+std::to_string(*port))+"/";
 }
 inline bool read_only_resource(std::string_view base,std::string_view url,std::string_view method) {
@@ -51,3 +57,4 @@ inline bool read_only_resource(std::string_view base,std::string_view url,std::s
   return path=="api/live"||path=="api/init"||path=="api/read"||path=="api/presentation";
 }
 }
+
