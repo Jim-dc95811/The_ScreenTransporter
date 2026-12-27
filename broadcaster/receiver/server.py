@@ -3,6 +3,7 @@ import base64
 from collections import deque
 import hashlib
 import http.server
+import ipaddress
 import json
 from pathlib import Path
 import re
@@ -28,6 +29,24 @@ VIEWER_CONNECTIONS = 64
 STALE = 60
 MIME = re.compile(r'^video/webm(?:\s*;\s*codecs\s*=\s*"?[a-z0-9., _-]+"?)?$', re.I)
 SID = re.compile(r'^[a-zA-Z0-9-]{12,80}$')
+
+
+def parse_wan_endpoint(value):
+    """Explicit external HTTP authority for the optional WAN experiment."""
+    value = value.strip()
+    if value.startswith("http://"):
+        value = value[7:]
+    if value.endswith("/"):
+        value = value[:-1]
+    host, sep, port = value.partition(":")
+    ip = ipaddress.IPv4Address(host)
+    if not ip.is_global or ip.is_multicast or ip.is_reserved:
+        raise ValueError("Enter a public unicast IPv4 address.")
+    if not sep:
+        port = "8834"
+    if not re.fullmatch(r"[1-9][0-9]{0,4}", port) or int(port) > 65535:
+        raise ValueError("Enter a valid external port (1–65535).")
+    return f"{ip}:{port}"
 
 
 class RequestError(Exception):
@@ -303,6 +322,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         valid = {f"{name}:{self.server.server_port}" for name in allowed}
         if self.server.server_port == 80:
             valid.update(allowed)
+        # Optional experiment: permit only the explicitly configured external
+        # authority, including its translated public port.
+        if self.server.wan_endpoint:
+            valid.add(self.server.wan_endpoint)
+            if self.server.wan_endpoint.endswith(":80"):
+                valid.add(self.server.wan_endpoint.removesuffix(":80"))
         if host not in valid:
             raise RequestError(403, "Host is not a configured local address")
         # Browser API requests must be same-origin. Direct native clients
@@ -314,7 +339,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.startswith("/api/"):
             if origins and origins[0] != "http://" + host:
                 # Default HTTP port is omitted in browser origins.
-                if self.server.server_port != 80 or origins[0] != "http://" + host.removesuffix(":80"):
+                if not host.endswith(":80") or origins[0] != "http://" + host.removesuffix(":80"):
                     raise RequestError(403, "Cross-origin API request denied")
             if sites and sites[0] not in ("same-origin", "none"):
                 raise RequestError(403, "Cross-site API request denied")
@@ -428,11 +453,12 @@ class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, state, capture, viewer_port=8824, max_connections=None, viewer_hosts=()):
+    def __init__(self, address, state, capture, viewer_port=8824, max_connections=None, viewer_hosts=(), wan_endpoint=None):
         if capture:
             raise ValueError("The audience server is read-only.")
         self.state, self.capture, self.viewer_port = state, False, viewer_port
         self.viewer_hosts = {socket.gethostname().lower(), *viewer_hosts}
+        self.wan_endpoint = parse_wan_endpoint(wan_endpoint) if wan_endpoint is not None else None
         limit = max_connections if max_connections is not None else (CAPTURE_CONNECTIONS if capture else VIEWER_CONNECTIONS)
         self.slots = threading.BoundedSemaphore(limit)
         super().__init__(address, Handler)
@@ -464,3 +490,4 @@ class Server(http.server.ThreadingHTTPServer):
     def service_actions(self):
         if not self.capture:
             self.state.expire()
+
