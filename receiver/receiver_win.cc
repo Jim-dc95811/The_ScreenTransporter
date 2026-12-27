@@ -143,15 +143,28 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
       // Test-only observers run against the loopback fixture; no production
       // page modification, injected bridge or native messaging API.
       frame->ExecuteJavaScript(R"JS((()=>{
-      let waiting=false, first=null, done=false;
+      let waiting=false, first=null, wall=0, frames=0, lastGood=0, previous=null, done=false;
       const timer=setInterval(()=>{
-        const art=document.querySelector('#waitingArt'), v=document.querySelector('video');
+        const art=document.querySelector('#waitingArt'), v=document.querySelector('video'), now=performance.now();
         if(art&&!art.hidden&&art.offsetWidth&&!waiting){waiting=true;console.log('BST_RECEIVER_LOBBY');}
-        if(!v||v.paused||v.muted||v.readyState<2)return;
+        if(!v||v.paused||v.muted||v.readyState<2){
+          if(first!==null&&now-lastGood>1200){first=null;previous=null;}return;
+        }
         if(!v.getVideoPlaybackQuality||v.getVideoPlaybackQuality().totalVideoFrames<1)return;
         if(!MediaSource.isTypeSupported('video/webm; codecs="vp8,opus"'))return;
-        if(first===null)first=v.currentTime;
-        if(!done&&v.currentTime-first>1.5){done=true;clearInterval(timer);console.log('BST_RECEIVER_PLAY');}
+        const decoded=v.getVideoPlaybackQuality().totalVideoFrames;
+        // Test only: require sustained decoded moving video, not a short burst
+        // or a seek across the timeline. Production playback is untouched.
+        if(first===null||v.currentTime<previous-.2||v.currentTime-previous>1.5){
+          first=v.currentTime;wall=now;frames=decoded;
+        }
+        previous=v.currentTime;lastGood=now;
+        let ahead=0;
+        for(let i=0;i<v.buffered.length;i++)
+          if(v.currentTime>=v.buffered.start(i)-.1&&v.currentTime<=v.buffered.end(i))ahead=v.buffered.end(i)-v.currentTime;
+        if(!done&&now-wall>=10000&&v.currentTime-first>=.85*(now-wall)/1000&&decoded-frames>=100&&ahead>=1.5){
+          done=true;clearInterval(timer);console.log('BST_RECEIVER_PLAY');
+        }else if(now-wall>14000){first=v.currentTime;wall=now;frames=decoded;}
       },200);
       })())JS",url,0);
     }
