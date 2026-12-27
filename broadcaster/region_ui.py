@@ -230,7 +230,7 @@ class RegionUI:
         b.grid_rowconfigure(0,weight=1)
         b.grid_columnconfigure(0,minsize=label_width+12,weight=1)
         self.live_label.grid(row=0,column=0,sticky="nsew",padx=6)
-        self.resync_control.grid(row=0,column=1,sticky="ns",padx=2,pady=3)
+        if self.resync_callback:self.resync_control.grid(row=0,column=1,sticky="ns",padx=2,pady=3)
         self.stop_control.grid(row=0,column=2,sticky="ns",padx=(2,4),pady=3)
         b.bind("<Escape>",lambda e:self.cancel());b.deiconify();b.lift()
         # Let the selection and preview windows disappear before obtaining live pixels.
@@ -254,7 +254,8 @@ class RegionUI:
         if not self.active or not self.committed:return
         self.live_run=run
         ready=bool(run and not run.finished.is_set() and run.bytes and not self.stopping)
-        self.resync_control.configure(state="normal" if ready else "disabled")
+        self.resync_control.configure(state="normal" if ready and self.resync_callback else "disabled")
         if self.status and run and not run.finished.is_set() and not self.stopping:
             if time.monotonic()>=self.resync_until:
                 self.status.set("ON AIR • "+MODE_LABEL[self.mode] if run.bytes else "Starting • "+MODE_LABEL[self.mode])
+
