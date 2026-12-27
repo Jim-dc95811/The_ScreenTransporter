@@ -14,6 +14,10 @@ Broadcast a selected area of your screen, with optional audio, to compatible pho
 
 The demonstration shows three receivers. Larger audiences depend on the broadcaster, network, viewer devices and content; test your intended setup during field evaluation.
 
+## Where the idea came from
+
+ScreenTransporter grew out of the [Shield 11 Windows 10 refurbishing project](https://jim-dc95811.github.io/Windows10_Refurbishing/#track2-detail), which needed quality picture and sound alongside Remote Desktop while internet browsing took place in a Windows 11 virtual desktop. That idea proved useful far beyond Shield 11, and evolved into an independent local-network broadcast station for classrooms, demonstrations, meetings and other audiences. The current Shield 11 media implementation uses OBS Studio and MediaMTX; ScreenTransporter is not required.
+
 ## Where it fits
 
 - Education and hands-on training: bring a lesson or demonstration to each viewer's screen.
