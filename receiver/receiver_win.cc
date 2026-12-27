@@ -35,8 +35,9 @@ enum { JOIN=1, LEAVE=2, FULL=3, EXIT_FULL=4 };
 constexpr auto kTitle = "ScreenTransporter Receiver - WAN TEST";
 struct State {
   std::mutex mutex;
-  std::string base, test_url;
-  bool full=false, test_passed=false, closing=false, wan_test=false;
+  std::string base, test_url, internet_url;
+  bool auto_joined=false;
+  bool full=false, test_passed=false, closing=false, wan_test=false, internet_test=false;
   std::filesystem::path settings;
   CefRefPtr<CefWindow> window;
   CefRefPtr<CefPanel> bar;
@@ -46,7 +47,7 @@ struct State {
   std::string origin() { std::lock_guard<std::mutex> lock(mutex); return base; }
   void origin(std::string s) {std::lock_guard<std::mutex> lock(mutex);base=std::move(s);}
   void title(const std::string& status) {
-    if(window) window->SetTitle(std::string(kTitle)+" - "+status);
+    if(window) window->SetTitle(std::string(internet_url.empty()?kTitle:"ScreenTransporter HTTPS Internet Receiver")+" - "+status);
   }
   void fullscreen(bool value) {
     if(!window||!bar||full==value)return;
@@ -54,9 +55,9 @@ struct State {
   }
   void join() {
     if(!browser||!address||closing)return;
-    auto url=receiver::normalize(address->GetText().ToString());
+    auto url=receiver::normalize(internet_url.empty()?address->GetText().ToString():internet_url);
     if(!url){title("Enter a LAN or public IPv4 address, optionally with port");address->RequestFocus();return;}
-    origin(*url);address->SetText(*url);title("Connecting...");
+    origin(*url);if(internet_url.empty())address->SetText(*url);title("Connecting...");
     if(test_url.empty()&&!settings.empty()){
       std::error_code ec;
       std::filesystem::create_directories(settings.parent_path(),ec);
@@ -129,6 +130,7 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
     if(!frame->IsMain())return;
     auto url=frame->GetURL().ToString();
     if(url=="about:blank"){
+      if(!s_->internet_url.empty()&&!s_->auto_joined&&s_->address){s_->auto_joined=true;s_->join();return;}
       if(!s_->test_url.empty()&&s_->origin().empty()&&s_->address){
         s_->address->SetText(s_->test_url);s_->join();return;
       }
@@ -157,10 +159,17 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
         })())JS",url,0);
         return;
       }
+      if(s_->internet_test)frame->ExecuteJavaScript("window.stInternetTest=true;",url,0);
       frame->ExecuteJavaScript(R"JS((()=>{
-      let waiting=false, first=null, wall=0, frames=0, lastGood=0, previous=null, done=false, lastReport=0;
+      let waiting=false, first=null, wall=0, frames=0, lastGood=0, previous=null, done=false, lastReport=0, changed=false;
       const timer=setInterval(()=>{
         const art=document.querySelector('#waitingArt'), v=document.querySelector('video'), now=performance.now();
+        if(window.stInternetTest&&!changed){
+          const d=document.querySelector('#delay'), m=document.querySelector('#syncMetric');
+          if(!d||d.disabled||!m||m.textContent!=='Independent')return;
+          d.value='5';d.dispatchEvent(new Event('change'));changed=true;
+          console.log('BST_RECEIVER_INDEPENDENT_BUFFER_5');
+        }
         if(art&&!art.hidden&&art.offsetWidth&&!waiting){waiting=true;console.log('BST_RECEIVER_LOBBY');}
         if(v&&now-lastReport>=2000){
           let buffer=0;for(let i=0;i<v.buffered.length;i++)if(v.currentTime>=v.buffered.start(i)-.1&&v.currentTime<=v.buffered.end(i))buffer=v.buffered.end(i)-v.currentTime;
@@ -182,7 +191,7 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
         let ahead=0;
         for(let i=0;i<v.buffered.length;i++)
           if(v.currentTime>=v.buffered.start(i)-.1&&v.currentTime<=v.buffered.end(i))ahead=v.buffered.end(i)-v.currentTime;
-        if(!done&&now-wall>=10000&&v.currentTime-first>=.85*(now-wall)/1000&&decoded-frames>=100&&ahead>=1.5){
+        if(!done&&(!window.stInternetTest||changed)&&now-wall>=10000&&v.currentTime-first>=.85*(now-wall)/1000&&decoded-frames>=100&&ahead>=1.5){
           done=true;clearInterval(timer);console.log('BST_RECEIVER_PLAY');
         }else if(now-wall>14000){first=v.currentTime;wall=now;frames=decoded;}
       },200);
@@ -193,7 +202,7 @@ class Client final : public CefClient,public CefLifeSpanHandler,public CefLoadHa
       const CefString&,int) override{
     if(s_->test_url.empty()||browser->GetMainFrame()->GetURL().ToString()!=s_->test_url)return false;
     const auto m=message.ToString();
-    if(s_->wan_test&&m.starts_with("BST_RECEIVER_WAN_SAMPLE ")){std::printf("%s\n",m.c_str());std::fflush(stdout);return true;}
+    if(s_->wan_test&&(m.starts_with("BST_RECEIVER_WAN_SAMPLE ")||m=="BST_RECEIVER_INDEPENDENT_BUFFER_5")){std::printf("%s\n",m.c_str());std::fflush(stdout);return true;}
     if(m=="BST_RECEIVER_LOBBY"||m=="BST_RECEIVER_PLAY"){
       std::printf("%s\n",m.c_str());std::fflush(stdout);
       // Exercise native fullscreen transitions before clean shutdown.
@@ -247,6 +256,7 @@ class WindowDelegate final : public CefWindowDelegate{
     CefRefPtr<Controls> controls=new Controls(s_);
     s_->address=CefTextfield::CreateTextfield(controls);
     s_->address->SetPlaceholderText("Broadcaster LAN or public IPv4 address : port");
+    if(!s_->internet_url.empty()){s_->address->SetText("Paired HTTPS Internet session");s_->address->SetReadOnly(true);}
     if(!s_->settings.empty()){std::ifstream in(s_->settings);std::string saved;
       if(std::getline(in,saved)){auto url=receiver::normalize(saved);if(url)s_->address->SetText(*url);}}
     s_->bar->AddChildView(s_->address);row->SetFlexForView(s_->address,1);
@@ -300,14 +310,21 @@ CEF_BOOTSTRAP_EXPORT int RunConsoleMain(int argc,char* argv[],void* sandbox_info
   auto s=std::make_shared<State>();
   if(argc==2){
     std::string v=argv[1];
-    s->wan_test=v.starts_with("--self-test-wan=");
+    if(v.starts_with("--internet-local=")){
+      auto url=receiver::normalize(v.substr(17));
+      if(!url||!url->starts_with("http://127.0.0.1:"))return 2;
+      s->internet_url=*url;
+    }else{
+    s->internet_test=v.starts_with("--self-test-internet=");
+    s->wan_test=s->internet_test||v.starts_with("--self-test-wan=");
     if(!s->wan_test&&!v.starts_with("--self-test="))return 2;
-    auto url=receiver::normalize(v.substr(s->wan_test?16:12));
+    auto url=receiver::normalize(v.substr(s->internet_test?21:s->wan_test?16:12));
     if(!url||!url->starts_with("http://127.0.0.1:"))return 2;s->test_url=*url;
+    }
   }else if(argc!=1)return 2;
   // Only a last address is persisted. Each run gets its own temporary CEF profile.
   wchar_t local[32768];auto n=GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);
-  if(n>0&&n<32768&&s->test_url.empty())s->settings=std::filesystem::path(local)/L"ScreenTransporterReceiverWanTest"/L"last-address.txt";
+  if(n>0&&n<32768&&s->test_url.empty()&&s->internet_url.empty())s->settings=std::filesystem::path(local)/L"ScreenTransporterReceiverWanTest"/L"last-address.txt";
   std::error_code ec;
   auto tmp=std::filesystem::temp_directory_path(ec);if(ec)return 2;
   auto cache=tmp/(L"screen-transporter-receiver-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()));
