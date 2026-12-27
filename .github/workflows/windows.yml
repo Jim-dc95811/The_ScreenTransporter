@@ -1,12 +1,12 @@
-name: ScreenTransporter experimental HTTPS Internet Edition build
+name: ScreenTransporter experimental HTTPS Internet Direct Edition build
 on:
   push:
-    branches: [experimental/https-internet-2026-12-27]
+    branches: [experimental/https-internet-direct-2026-12-27]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: screen-transporter-https-internet
+  group: screen-transporter-https-internet-direct
   cancel-in-progress: false
 jobs:
   broadcaster:
@@ -35,9 +35,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $package = Join-Path $env:RUNNER_TEMP 'The Screen Transporter'
-          $stage = Join-Path $env:RUNNER_TEMP 'HTTPS-Broadcaster-Package'
+          $stage = Join-Path $env:RUNNER_TEMP 'HTTPS-Direct-Broadcaster-Package'
           New-Item -ItemType Directory $stage -Force | Out-Null
-          $folder = Join-Path $stage 'ScreenTransporter HTTPS Internet Broadcaster'
+          $folder = Join-Path $stage 'ScreenTransporter HTTPS Internet Direct Broadcaster'
           Copy-Item $package $folder -Recurse
           $tools = Join-Path $folder 'system/tools'
           # Do not redistribute the vendor GPL binaries in this artifact.
@@ -110,7 +110,7 @@ jobs:
           setlocal
           cd /d "%~dp0"
           if not exist "%~dp0system\python\pythonw.exe" (
-            echo Extract the complete ScreenTransporter HTTPS Internet Broadcaster folder first.
+            echo Extract the complete ScreenTransporter HTTPS Internet Direct Broadcaster folder first.
             pause
             exit /b 1
           )
@@ -126,18 +126,20 @@ jobs:
           )
           :launch
           start "" "%~dp0system\python\pythonw.exe" "%~dp0system\appliance.py" --internet
-          '@ | Set-Content -LiteralPath "$folder/Start ScreenTransporter HTTPS Internet Broadcaster.bat" -Encoding ascii
+          '@ | Set-Content -LiteralPath "$folder/Start ScreenTransporter HTTPS Internet Direct Broadcaster.bat" -Encoding ascii
           @'
-          ScreenTransporter HTTPS Internet Broadcaster - EXPERIMENTAL Windows x64
-          Extract this ZIP as a NEW folder. Double-click Start ScreenTransporter HTTPS Internet Broadcaster.bat.
+          ScreenTransporter HTTPS Internet Direct Broadcaster - EXPERIMENTAL Windows x64
+          Extract this ZIP as a NEW folder. Double-click Start ScreenTransporter HTTPS Internet Direct Broadcaster.bat.
           On first launch, the launcher downloads the exact verified Gyan FFmpeg 9.1 Essentials
           build directly from its vendor (114 MB). Python is already included. Nothing is installed
           system-wide and no existing ScreenTransporter folder is needed.
           Enter the router's public IPv4 address and external port in the startup dialog.
           Select the broadcaster's private LAN interface. The internal listener is HTTPS on 8834.
-          Copy private pairing code and send it privately to the matching Internet Receiver.
-          The code contains the public endpoint, per-launch TLS identity and random access secret.
-          The code changes on broadcaster restart or network re-selection. Do not publish it.
+          Enter the HTTPS address shown on the broadcaster into the Internet Receiver.
+          No pairing code, account, password, or certificate installation is required.
+          The broadcaster automatically keeps its TLS certificate in the local user profile.
+          This edition does not authenticate viewers: anyone who reaches the listening address
+          using a compatible client can claim the available receiver slot.
           Only one receiver may hold the session; a replacement can connect after 20 seconds idle.
           Receiver chooses 5, 10 or 20 seconds of buffering, with no group playback clock.
           VP8 720p/30, Opus, encoder parameters, media timestamps and A/V sync are unchanged.
@@ -163,8 +165,8 @@ jobs:
           if ((Test-Path "$tools/ffmpeg.exe") -or (Test-Path "$tools/ffprobe.exe")) { throw 'Vendor binaries must not be uploaded' }
       - uses: actions/upload-artifact@v4
         with:
-          name: ScreenTransporter-HTTPS-Internet-Broadcaster
-          path: ${{ runner.temp }}/HTTPS-Broadcaster-Package
+          name: ScreenTransporter-HTTPS-Internet-Direct-Broadcaster
+          path: ${{ runner.temp }}/HTTPS-Direct-Broadcaster-Package
           if-no-files-found: error
       - name: Test evidence only
         if: always()
@@ -206,7 +208,7 @@ jobs:
       - name: Compile receiver
         shell: pwsh
         run: ./receiver/build.ps1 -Stage compile
-      - name: Stage and test LAN regression plus paired HTTPS WAN playback
+      - name: Stage and test LAN regression plus direct HTTPS WAN playback
         shell: pwsh
         run: ./receiver/build.ps1 -Stage smoke
       - name: Prepare standalone experimental receiver folder
@@ -214,9 +216,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $package = Join-Path $env:RUNNER_TEMP 'Screen-Transporter-Receiver-Windows-x64'
-          $stage = Join-Path $env:RUNNER_TEMP 'HTTPS-Receiver-Package'
+          $stage = Join-Path $env:RUNNER_TEMP 'HTTPS-Direct-Receiver-Package'
           New-Item -ItemType Directory $stage -Force | Out-Null
-          $folder = Join-Path $stage 'ScreenTransporter HTTPS Internet Receiver'
+          $folder = Join-Path $stage 'ScreenTransporter HTTPS Internet Direct Receiver'
           Copy-Item $package $folder -Recurse
           Remove-Item "$folder/Start The Screen Transporter Receiver.bat" -Force
           $pythonRoot = (python -c "import sys; print(sys.base_prefix)").Trim()
@@ -241,17 +243,19 @@ jobs:
             exit /b 1
           )
           start "" "%~dp0system\python\pythonw.exe" "%~dp0system\internet_receiver.py"
-          '@ | Set-Content -LiteralPath "$folder/Start ScreenTransporter HTTPS Internet Receiver.bat" -Encoding ascii
+          '@ | Set-Content -LiteralPath "$folder/Start ScreenTransporter HTTPS Internet Direct Receiver.bat" -Encoding ascii
           @'
-          ScreenTransporter HTTPS Internet Receiver - EXPERIMENTAL Windows x64
-          Extract the complete ZIP as a NEW folder. Double-click Start ScreenTransporter HTTPS Internet Receiver.bat.
-          Paste the complete private pairing code from the broadcaster and select Connect securely.
-          The code includes the public HTTPS IPv4 address and port. Verify you received it privately.
-          All Internet traffic is TLS-encrypted and the broadcaster certificate is explicitly verified.
+          ScreenTransporter HTTPS Internet Direct Receiver - EXPERIMENTAL Windows x64
+          Extract the complete ZIP as a NEW folder. Double-click Start ScreenTransporter HTTPS Internet Direct Receiver.bat.
+          Enter the broadcaster IPv4 address and external port, or its complete HTTPS URL.
+          Select Connect. No pairing code is needed. The address is remembered.
+          Internet media is TLS-encrypted. The receiver automatically remembers the first
+          broadcaster certificate and verifies it on subsequent connections. First-contact
+          identity is not independently authenticated, and there is no viewer password.
           The player uses a read-only local loopback adapter; no Internet media travels over HTTP.
           Select the 5, 10 or 20 second playback buffer in the viewer. Rejoin live resets your buffer.
           Only one receiver can be active; allow 20 seconds after closing another receiver.
-          If the broadcaster restarts, close this receiver and paste the new pairing code.
+          The broadcaster retains its certificate across restarts; reconnect to the same address.
           Python and the pinned CEF runtime are included; no previous installation is required.
           This is an experimental package, not a production release.
           '@ | Set-Content -LiteralPath "$folder/README.txt" -Encoding utf8
@@ -266,8 +270,8 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: ScreenTransporter-HTTPS-Internet-Receiver
-          path: ${{ runner.temp }}/HTTPS-Receiver-Package
+          name: ScreenTransporter-HTTPS-Internet-Direct-Receiver
+          path: ${{ runner.temp }}/HTTPS-Direct-Receiver-Package
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
