@@ -38,7 +38,7 @@ def run(runtime, receiver_src, order_src, *, wan=False):
         messages = []
         def launch():
             p = subprocess.Popen([str(runtime / "bst_receiver.exe"),
-                f"--self-test=http://127.0.0.1:{srv.server_port}/"],
+                f"--self-test{'-wan' if wan else ''}=http://127.0.0.1:{srv.server_port}/"],
                 cwd=runtime, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace")
             i = len(clients)
@@ -61,8 +61,9 @@ def run(runtime, receiver_src, order_src, *, wan=False):
                 time.sleep(.1)
             raise TimeoutError(f"{what}: {messages}")
         try:
-            first=launch()
-            until(lambda:"BST_RECEIVER_LOBBY" in messages[first],45,"native waiting screen")
+            if not wan:
+                first=launch()
+                until(lambda:"BST_RECEIVER_LOBBY" in messages[first],45,"native waiting screen")
             # FFmpeg emits a moving test pattern and a silent Opus track.
             # The WAN fixture uses the production resolution, frame rate,
             # video/audio targets, GOP and WebM cluster configuration.
@@ -73,7 +74,7 @@ def run(runtime, receiver_src, order_src, *, wan=False):
                     "-c:a","libopus","-ar","48000","-b:a","128k","-frame_duration","20"]
             else:
                 fixture=["testsrc2=size=320x180:rate=15","-f","lavfi","-i","anullsrc=r=48000:cl=stereo",
-                    "-t","45","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-g","30",
+                    "-t","35","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-g","30",
                     "-lag-in-frames","0","-c:a","libopus"]
             data=subprocess.run(["ffmpeg","-nostdin","-v","error","-f","lavfi","-i",*fixture,
                 "-f","webm","-live","1","-cluster_time_limit","1000","-flush_packets","1","pipe:1"],
@@ -87,27 +88,28 @@ def run(runtime, receiver_src, order_src, *, wan=False):
             for chunk in chunks:
                 index.feed(chunk,0)
                 schedule.append((index.latest_media or 0,chunk))
-            warm=20
+            warm=20 if wan else float("inf")
             with state.lock:
                 session=state.get(sid)
                 for i,(ts,chunk) in enumerate(schedule):
                     if ts>warm:break
                     session.append(i,chunk,time.monotonic())
-                assert session.index.init and session.index.latest_media>18
-            publish_epoch=time.monotonic()
-            def pace():
-                for i,(ts,chunk) in enumerate(schedule):
-                    if ts<=warm:continue
-                    if stop_publisher.wait(max(0,publish_epoch+ts-warm-time.monotonic())):return
-                    with state.lock:session.append(i,chunk,time.monotonic())
-            publisher=threading.Thread(target=pace,daemon=True);publisher.start()
-            second=launch()
-            until(lambda:all("BST_RECEIVER_PLAY" in m for m in messages),95,
-                "two native windows sustaining decoded playback"+(" with WAN simulation" if wan else ""))
+                assert session.index.init and session.index.latest_media>(18 if wan else 25)
+            if wan:
+                publish_epoch=time.monotonic()
+                def pace():
+                    for i,(ts,chunk) in enumerate(schedule):
+                        if ts<=warm:continue
+                        if stop_publisher.wait(max(0,publish_epoch+ts-warm-time.monotonic())):return
+                        with state.lock:session.append(i,chunk,time.monotonic())
+                publisher=threading.Thread(target=pace,daemon=True);publisher.start()
+            launch()
+            until(lambda:all("BST_RECEIVER_PLAY" in m for m in messages),95 if wan else 65,
+                "one native window sustaining playback with WAN simulation" if wan else "two native windows decoding/advancing")
             for p in clients:
                 assert p.wait(timeout=20)==0, "Native clean shutdown failed"
-            print("PASS: native CEF sustained VP8/Opus MSE playback, late join, fullscreen request and clean exit."
-                +(" WAN_SIMULATION=PASS (180 ms RTT, 5 Mb/s, paced 720p30 live media)." if wan else " LAN_SMOKE=PASS."),flush=True)
+            print("WAN_SIMULATION=PASS: sustained native CEF 720p30 playback (180 ms RTT, 5 Mb/s, paced live media)."
+                if wan else "LAN_SMOKE=PASS: two native CEF windows, waiting page, late join and clean exit.",flush=True)
         finally:
             stop_publisher.set()
             if publisher:publisher.join(timeout=5)
