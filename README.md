@@ -27,6 +27,18 @@ ScreenTransporter grew out of the [Shield 11 Windows 10 refurbishing project](ht
 
 [Explore six illustrated application flyers](https://drive.google.com/file/d/1DqgOARujgq4Kn8w4JqtQ6feiMAUoY07W/view).
 
+## Optional concept — on-demand remote viewing
+
+A business owner could show a client a product demonstration or a family could share a live event with relatives across the country. The viewer receives a browser link and watches; no social-media account, cloud video host or file upload is required. The owner opens a temporary viewing window and closes it when the session ends.
+
+A dedicated Windows 11 broadcasting VM can live on the internet-capable side of Shield 11. A reachable public address at Router 1 allows a separately secured viewing service on that side to serve invited remote viewers without giving the Windows 10 terminals a direct internet route. Router 2’s dead-end WAN gateway stays unchanged.
+
+For approved off-site access, prefer port translation at the internet-facing edge router: choose an available external port appropriate to the secured viewing service, and translate it to that service’s internal port. The numbers need not match. Do not forward the native ScreenTransporter listener directly. Keep the saved forwarding rule disabled by default. Enable it only for the intended session, then disable it immediately afterward; retain the rule for the next authorized broadcast.
+
+**Boundary:** This is an optional deployment concept, not a tested internet feature of the current software. ScreenTransporter’s native LAN viewer (HTTP, TCP 8834) has no login or encryption. Keep it private; an independently secured, authenticated and encrypted viewing gateway would be needed for private off-site viewing. A VM and a port forward alone do not provide that protection. WAN playback and capacity have not been validated.
+
+Read the [Shield 11 architecture](https://jim-dc95811.github.io/Windows10_Refurbishing/#on-demand-broadcast) and [remote-viewing concept](https://jim-dc95811.github.io/The_ScreenTransporter/#on-demand-broadcast).
+
 ## How it works
 
 1. Open your presentation, document, video, camera preview or other authorized content in its usual application.
