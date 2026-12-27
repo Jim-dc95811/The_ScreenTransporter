@@ -32,7 +32,7 @@
 
 namespace {
 enum { JOIN=1, LEAVE=2, FULL=3, EXIT_FULL=4 };
-constexpr auto kTitle = "The Screen Transporter Receiver";
+constexpr auto kTitle = "ScreenTransporter Receiver - WAN TEST";
 struct State {
   std::mutex mutex;
   std::string base, test_url;
@@ -55,7 +55,7 @@ struct State {
   void join() {
     if(!browser||!address||closing)return;
     auto url=receiver::normalize(address->GetText().ToString());
-    if(!url){title("Enter a private IPv4 address or the displayed viewer URL");address->RequestFocus();return;}
+    if(!url){title("Enter a LAN or public IPv4 address, optionally with port");address->RequestFocus();return;}
     origin(*url);address->SetText(*url);title("Connecting...");
     if(test_url.empty()&&!settings.empty()){
       std::error_code ec;
@@ -212,7 +212,7 @@ class WindowDelegate final : public CefWindowDelegate{
     auto row=s_->bar->SetToBoxLayout(horizontal);
     CefRefPtr<Controls> controls=new Controls(s_);
     s_->address=CefTextfield::CreateTextfield(controls);
-    s_->address->SetPlaceholderText("Broadcaster address (e.g. 192.168.2.44:8834)");
+    s_->address->SetPlaceholderText("Broadcaster LAN or public IPv4 address : port");
     if(!s_->settings.empty()){std::ifstream in(s_->settings);std::string saved;
       if(std::getline(in,saved)){auto url=receiver::normalize(saved);if(url)s_->address->SetText(*url);}}
     s_->bar->AddChildView(s_->address);row->SetFlexForView(s_->address,1);
@@ -271,7 +271,7 @@ CEF_BOOTSTRAP_EXPORT int RunConsoleMain(int argc,char* argv[],void* sandbox_info
   }else if(argc!=1)return 2;
   // Only a last address is persisted. Each run gets its own temporary CEF profile.
   wchar_t local[32768];auto n=GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);
-  if(n>0&&n<32768&&s->test_url.empty())s->settings=std::filesystem::path(local)/L"ScreenTransporterReceiver"/L"last-address.txt";
+  if(n>0&&n<32768&&s->test_url.empty())s->settings=std::filesystem::path(local)/L"ScreenTransporterReceiverWanTest"/L"last-address.txt";
   std::error_code ec;
   auto tmp=std::filesystem::temp_directory_path(ec);if(ec)return 2;
   auto cache=tmp/(L"screen-transporter-receiver-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()));
@@ -283,3 +283,4 @@ CEF_BOOTSTRAP_EXPORT int RunConsoleMain(int argc,char* argv[],void* sandbox_info
   std::filesystem::remove_all(cache,ec);
   return s->test_url.empty()||s->test_passed?0:1;
 }
+
