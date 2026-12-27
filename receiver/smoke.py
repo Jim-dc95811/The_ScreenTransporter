@@ -4,7 +4,7 @@ This is a test dependency only; the distributed receiver has no Python/FFmpeg.
 from pathlib import Path
 import argparse, base64, importlib, shutil, subprocess, sys, tempfile, threading, time
 
-def run(runtime, receiver_src, order_src, *, wan=False):
+def run(runtime, receiver_src, order_src, *, wan=False, internet=False):
     with tempfile.TemporaryDirectory(prefix="bst-receiver-smoke-") as d:
         root = Path(d)
         shutil.copytree(receiver_src, root / "viewer")
@@ -19,6 +19,12 @@ def run(runtime, receiver_src, order_src, *, wan=False):
         mod.ROOT = viewer
         state = mod.State()
         srv = mod.Server(("127.0.0.1", 0), state, False)
+        relay=None
+        if internet:
+            from internet_security import InternetIdentity
+            from internet_receiver import Pairing, Relay
+            srv.internet=InternetIdentity(f"127.0.0.1:{srv.server_port}")
+            state.mode="independent"
         if wan:
             # Test-only link model: symmetric 180 ms request/response latency
             # plus 5 Mb/s response transfer time. The actual server/client
@@ -34,11 +40,16 @@ def run(runtime, receiver_src, order_src, *, wan=False):
         stop_publisher = threading.Event()
         publisher = None
         threading.Thread(target=srv.serve_forever, daemon=True).start()
+        if internet:
+            pair=Pairing(srv.internet.code)
+            pair.verify()
+            relay=Relay(pair)
+            threading.Thread(target=relay.serve_forever,daemon=True).start()
         clients = []
         messages = []
         def launch():
             p = subprocess.Popen([str(runtime / "bst_receiver.exe"),
-                f"--self-test{'-wan' if wan else ''}=http://127.0.0.1:{srv.server_port}/"],
+                f"--self-test{'-internet' if internet else '-wan' if wan else ''}="+(relay.url if relay else f"http://127.0.0.1:{srv.server_port}/")],
                 cwd=runtime, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace")
             i = len(clients)
@@ -116,6 +127,7 @@ def run(runtime, receiver_src, order_src, *, wan=False):
             for p in clients:
                 if p.poll() is None:
                     p.kill();p.wait(timeout=10)
+            if relay:relay.shutdown();relay.server_close()
             srv.shutdown();srv.server_close()
 
 if __name__=="__main__":
@@ -125,5 +137,5 @@ if __name__=="__main__":
     p.add_argument("order",type=Path)
     a=p.parse_args()
     run(a.runtime.resolve(),a.viewer.resolve(),a.order.resolve())
-    run(a.runtime.resolve(),a.viewer.resolve(),a.order.resolve(),wan=True)
+    run(a.runtime.resolve(),a.viewer.resolve(),a.order.resolve(),wan=True,internet=True)
 
