@@ -75,6 +75,8 @@ if ($Stage -in @('all','smoke')) {
     icacls "$system/runtime" /grant '*S-1-15-2-2:(OI)(CI)(RX)'
     if ($LASTEXITCODE) {throw 'Receiver sandbox runtime ACL setup failed'}
     $appliance = Join-Path $env:GITHUB_WORKSPACE 'broadcaster'
+    python "$src/test_internet.py"
+    if ($LASTEXITCODE) { throw 'Internet TLS and single-receiver tests failed' }
     python "$src/smoke.py" "$system/runtime" "$appliance/receiver" "$appliance"
     if ($LASTEXITCODE) { throw 'Native receiver smoke test failed' }
     Checkpoint 'Receiver native smoke completed. Staging file hashes.'
@@ -83,3 +85,4 @@ if ($Stage -in @('all','smoke')) {
         "$((Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower())  $rel"
     } | Set-Content "$system/SHA256SUMS.txt" -Encoding ascii
 }
+
