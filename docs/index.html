@@ -66,6 +66,18 @@
 
 /* Compact plain-language introduction, ahead of the concept illustration. */
 .opening{background:#fff;padding:25px 0 24px;border-bottom:1px solid var(--line)}.opening h1{font-size:clamp(1.85rem,3.4vw,2.85rem);max-width:none;margin-bottom:10px;line-height:1.1}.opening p{font-size:1.09rem;line-height:1.52;max-width:61rem;color:var(--muted);margin:0}.opening p strong{color:var(--ink)}.hero h2 span{color:var(--accent)}@media(max-width:820px){.opening{padding:21px 0}.opening p{font-size:1rem}}
+
+/* Related projects — shared mission, local site styling */
+.related-projects{padding:42px 0;background:var(--wash);border-top:1px solid var(--line)}
+.related-projects h2{font-size:clamp(24px,3vw,32px);line-height:1.2;margin:0 0 12px}
+.related-projects .shared-mission{max-width:50rem;color:var(--muted);margin:0 0 22px}
+.related-projects .related-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.related-projects .related-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:20px;background:var(--paper);border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink)}
+.related-projects .related-card:hover{border-color:var(--accent)}
+.related-projects .related-card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.related-projects .related-name{font-weight:750;font-size:1.08rem;line-height:1.35;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.related-projects .related-description{color:var(--muted);font-size:.94rem;line-height:1.55}
+@media(max-width:650px){.related-projects .related-grid{grid-template-columns:1fr}.related-projects{padding:32px 0}}
 </style>
 </head>
 <body>
@@ -168,6 +180,18 @@
 <li><a class="doc-link" href="https://github.com/Jim-dc95811/The_ScreenTransporter/blob/main/docs/FFMPEG_DISTRIBUTION.md"><span><span class="doc-name">FFmpeg distribution record ↗</span><span class="doc-desc">Exact bundled build, GPLv3 license, source revision, checksums and current corresponding-source status.</span></span><span class="doc-meta"><span class="doc-type">GitHub</span>Distribution notice</span></a></li>
 </ul>
 <div class="project-links"><a class="btn primary" href="https://drive.google.com/drive/folders/1uPDfeKdLXwamEsFENkpiS6_MJsGB0xGP">Browse the Documents folder ↗</a><a href="https://github.com/Jim-dc95811/The_ScreenTransporter">GitHub repository ↗</a><a href="https://github.com/Jim-dc95811/The_ScreenTransporter/blob/main/docs/THEORY_OF_OPERATION.md">Engineering source reference ↗</a><a href="https://github.com/Jim-dc95811/The_ScreenTransporter/issues">Share field feedback or report an issue ↗</a></div></div></section>
+
+<section class="related-projects" id="related-projects" aria-labelledby="related-projects-title">
+  <div class="shell">
+    <h2 id="related-projects-title">Related Projects</h2>
+    <p class="shared-mission">We develop free software and practical solutions that give ordinary computer hardware extraordinary new capabilities. We solve real-world problems, reuse equipment whenever possible, reduce dependence on internet connectivity, and openly share our software, engineering knowledge and documentation so others can build upon it.</p>
+    <div class="related-grid">
+      <a class="related-card" href="https://jim-dc95811.github.io/Windows10_Refurbishing/"><span class="related-name">Windows 10 Refurbishing &rarr;</span><span class="related-description">Give an older Windows 10 computer a second life as a dedicated offline appliance, or preserve its applications with Shield 11.</span></a>
+      <a class="related-card" href="https://jim-dc95811.github.io/PC-P25-Receiver-and-GPS-Map-Plotter/"><span class="related-name">PC P25 Appliance &rarr;</span><span class="related-description">Turn a Windows computer and radio receiver into a receive-only GPS mapping and offline navigation appliance.</span></a>
+    </div>
+  </div>
+</section>
+
 </main><footer><div class="shell"><span>ScreenTransporter · Jim-dc95811 · Field evaluation</span><a href="https://github.com/Jim-dc95811/The_ScreenTransporter/blob/main/LICENSE">Source license</a></div></footer>
 </body>
 </html>
