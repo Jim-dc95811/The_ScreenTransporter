@@ -21,7 +21,7 @@ MAX_JSON = 8192
 MAX_TARGET = 4096
 MAX_QUERY_FIELDS = 8
 MAX_INTEGER = (1 << 53) - 1  # lossless in browser JavaScript
-MAX_READ = 2 * 1024 * 1024
+MAX_READ = 768 * 1024  # bounded refill batch; never wait for future media
 MAX_CHUNKS = 4096
 IDLE_EXPIRY = 300
 CAPTURE_CONNECTIONS = 8
@@ -139,10 +139,25 @@ class Session:
             raise RequestError(416, "Offset is beyond the stream")
         if offset == self.end:
             return b"", offset
+        # Fill one response from adjacent retained chunks. A WAN viewer
+        # should not have to spend a round trip per WebM element. Preserve
+        # every byte, absolute offset and the existing finite response cap.
+        # Never wait for the publisher to create future bytes; the state lock
+        # is held only during this bounded snapshot, not while sending it.
+        end = min(self.end, offset + MAX_READ)
+        cursor = offset
+        parts = []
         for start, data, _ in self.chunks:
-            if start <= offset < start + len(data):
-                end = min(start + len(data), offset + MAX_READ)
-                return data[offset-start:end-start], end
+            stop = start + len(data)
+            if stop <= cursor:
+                continue
+            if start > cursor:
+                break
+            take = min(stop, end)
+            parts.append(data[cursor-start:take-start])
+            cursor = take
+            if cursor == end:
+                return b"".join(parts), cursor
         raise RequestError(410, "Requested bytes are no longer retained")
 
 
@@ -250,6 +265,9 @@ def page_policy(data):
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    # HTTP headers and response bodies are separate writes. Prevent avoidable
+    # Nagle/delayed-ACK waits on the established viewer TCP connection.
+    disable_nagle_algorithm = True
     server_version = "BrowserShareTool"
     sys_version = ""
 
