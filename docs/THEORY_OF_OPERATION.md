@@ -33,6 +33,14 @@ The selected primary-screen rectangle is a fixed region, not a window lock. Anyt
 ## 6. Audience and network model
 Viewers initiate HTTP connections to the selected broadcaster IP and port; the host does not need individual viewer addresses. The viewer interface does not permit POST/publisher requests. Routed segments may work when routing/firewall policy permits; client isolation and overlapping subnets may prevent access. Use a trusted local network, never public Internet port forwarding. HTTP is neither encrypted nor authenticated. A QR code is convenient access, not authentication. Firewall preflight does not silently open ports, change profile or disable policy: a narrow Private-network rule requires explicit approval and elevation. Physical network reachability must be verified by a real viewer.
 
+### Optional future deployment: on-demand remote viewing
+
+A dedicated Windows 11 broadcasting VM can live on the internet-capable side of Shield 11. A reachable public address at Router 1 allows a separately secured viewing service on that side to serve invited remote viewers without giving the Windows 10 terminals a direct internet route. Router 2’s dead-end WAN gateway stays unchanged.
+
+For approved off-site access, prefer port translation at the internet-facing edge router: choose an available external port appropriate to the secured viewing service, and translate it to that service’s internal port. The numbers need not match. Do not forward the native ScreenTransporter listener directly. Keep the saved forwarding rule disabled by default. Enable it only for the intended session, then disable it immediately afterward; retain the rule for the next authorized broadcast.
+
+This is an optional deployment concept, not a tested internet feature of the current software. ScreenTransporter’s native LAN viewer (HTTP, TCP 8834) has no login or encryption. Keep it private; an independently secured, authenticated and encrypted viewing gateway would be needed for private off-site viewing. A VM and a port forward alone do not provide that protection. The current qualification and firewall profile remain LAN-only. See the [public concept](https://jim-dc95811.github.io/The_ScreenTransporter/#on-demand-broadcast).
+
 ## 7. Receiver
 The ordinary compatible browser is sufficient. An optional dedicated Windows receiver provides a consistent sandboxed CEF viewer, explicit joining, fullscreen and disconnect. It has no publisher, listener, encoding, capture or Python requirements. It does not replace operating-system firewall or network isolation. A connected receiver still needs appropriate security maintenance, even when a runtime version is pinned.
 
