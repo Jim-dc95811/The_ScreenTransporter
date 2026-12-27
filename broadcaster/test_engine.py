@@ -71,6 +71,78 @@ class TimelineTests(unittest.TestCase):
                         self.assertEqual(request(authority,Origin="http://8.8.8.8"),200)
                     else:self.assertEqual(request("8.8.8.8:8834"),403)
             finally:a.close()
+    def test_bounded_contiguous_refill(self):
+        from server import MAX_READ, RequestError, Session
+        s=Session("test-refill-0001","video/webm","test",4*MAX_READ,120,0)
+        # This fixture tests byte transport independently of the WebM parser.
+        # Deliberately mix many small and larger fragments; all are contiguous.
+        payloads=[bytes([i%251])*n for i,n in enumerate([13,257,40000,150000,350000,400000,700000,3,900,12])]
+        stream=b"".join(payloads);offset=0
+        for data in payloads:
+            s.chunks.append((offset,data,0));offset+=len(data)
+        s.end=offset;s.resident=offset
+        cursor=0;received=[];requests=0
+        while cursor<s.end:
+            data,nxt=s.read(cursor)
+            self.assertEqual(data,stream[cursor:min(s.end,cursor+MAX_READ)])
+            self.assertEqual(nxt,cursor+len(data))
+            self.assertGreater(len(data),0)
+            self.assertLessEqual(len(data),MAX_READ)
+            received.append(data);cursor=nxt;requests+=1
+        self.assertEqual(b"".join(received),stream)
+        self.assertEqual(requests,(len(stream)+MAX_READ-1)//MAX_READ)
+        self.assertLess(requests,len(payloads))
+        self.assertEqual(s.read(s.end),(b"",s.end))
+        with self.assertRaises(RequestError) as exc:s.read(s.end+1)
+        self.assertEqual(exc.exception.status,416)
+        # Middle-of-chunk requests, expired prefixes, and unexpected gaps.
+        self.assertEqual(s.read(19)[0],stream[19:19+MAX_READ])
+        s.chunks.popleft()
+        with self.assertRaises(RequestError) as exc:s.read(0)
+        self.assertEqual(exc.exception.status,410)
+        self.assertEqual(s.read(s.base)[0],stream[s.base:s.base+MAX_READ])
+        # A gap after the first retained chunk is also rejected, never
+        # silently skipped or returned as a successful partial batch.
+        start,data,stamp=s.chunks[1]
+        s.chunks[1]=(start+1,data[1:],stamp)
+        with self.assertRaises(RequestError) as exc:s.read(s.base)
+        self.assertEqual(exc.exception.status,410)
+
+    def test_http_refill_with_round_trip_cost(self):
+        from server import MAX_READ
+        a=Appliance("127.0.0.1",0)
+        try:
+            sid="refill-http-0001"
+            a.state.start({"sid":sid,"mime":"video/webm","quality":"test"})
+            payloads=[bytes([i])*32768 for i in range(64)]
+            expected=b"".join(payloads)
+            with a.state.lock:
+                sess=a.state.get(sid)
+                for i,p in enumerate(payloads):sess.chunks.append((i*len(p),p,a.state.clock()))
+                sess.end=len(expected);sess.resident=len(expected)
+            conn=http.client.HTTPConnection("127.0.0.1",a.server.server_port,timeout=5)
+            try:
+                data=[];cursor=0;requests=0
+                while cursor<len(expected):
+                    # A fixed synthetic round trip, not an external network.
+                    time.sleep(.02)
+                    conn.request("GET",f"/api/read?sid={sid}&offset={cursor}")
+                    r=conn.getresponse()
+                    self.assertEqual(r.status,200)
+                    piece=r.read();nxt=int(r.getheader("X-Next-Offset"))
+                    self.assertEqual(nxt,cursor+len(piece));self.assertLessEqual(len(piece),MAX_READ)
+                    data.append(piece);cursor=nxt;requests+=1
+                self.assertEqual(b"".join(data),expected)
+                self.assertEqual(requests,3)
+                # Same endpoint, same offset contracts, no new network ports.
+                conn.request("GET",f"/api/read?sid={sid}&offset={cursor}")
+                r=conn.getresponse();self.assertEqual(r.status,204)
+                self.assertEqual(int(r.getheader("X-Next-Offset")),cursor);self.assertEqual(r.read(),b"")
+                conn.request("GET",f"/api/read?sid={sid}&offset={cursor+1}")
+                r=conn.getresponse();self.assertEqual(r.status,416);r.read()
+            finally:conn.close()
+        finally:a.close()
+
     def test_read_only_lobby(self):
         a=Appliance("127.0.0.1",0)
         try:
