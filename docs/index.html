@@ -81,7 +81,7 @@
 </style>
 </head>
 <body>
-<header class="header"><div class="shell"><a class="brand" href="./"><span class="mark" aria-hidden="true"></span>ScreenTransporter</a><nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#demo">Demo</a><a href="#applications">Applications</a><a href="#requirements">What you need</a><a href="#privacy">Presenter privacy</a><a href="#downloads">Downloads</a><a href="#project">Documentation</a></nav></div></header>
+<header class="header"><div class="shell"><a class="brand" href="./"><span class="mark" aria-hidden="true"></span>ScreenTransporter</a><nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#demo">Demo</a><a href="#applications">Applications</a><a href="#on-demand-broadcast">Remote viewing</a><a href="#requirements">What you need</a><a href="#privacy">Presenter privacy</a><a href="#downloads">Downloads</a><a href="#project">Documentation</a></nav></div></header>
 <main>
 <section class="opening" aria-labelledby="opening-title"><div class="shell"><h1 id="opening-title">Create your own desktop broadcast station.</h1><p><strong>ScreenTransporter is a free, open-source software package you use with a Windows computer and a Wi-Fi router to create your own desktop broadcast station.</strong> Broadcast a selected area of your screen, with optional audio, to compatible phones, tablets and computers on your local network.</p></div></section>
 <figure class="concept-banner"><img src="site-assets/one-source-many-screens.webp" width="1634" height="791" fetchpriority="high" alt="One source, many screens: a laptop broadcasts through a local wireless router to two tablets and a phone, all displaying the same video."><figcaption>Concept illustration: one presenter, a local network and multiple viewing devices.</figcaption></figure>
@@ -132,6 +132,19 @@
 <a href="#requirements">See what you need ↓</a></aside></div>
 </div></section>
 
+<section id="on-demand-broadcast" class="section problem-section"><div class="shell">
+<h2>Your own broadcast station — beyond the room.</h2>
+<p class="section-intro">Imagine showing a video to a client across town, or letting family across the country watch a live event. Send them a viewing link; they open it in a browser and hit play. No third-party streaming account or cloud video upload.</p>
+<div class="require-grid">
+<article class="require-item"><h3>Present from your own VM</h3><p>A dedicated Windows 11 VM on the internet-capable side of <a href="https://jim-dc95811.github.io/Windows10_Refurbishing/#on-demand-broadcast">Shield 11</a> hosts the authorized presentation.</p></article>
+<article class="require-item"><h3>Invite your audience</h3><p>A separately secured browser-facing service makes the invited viewer's link reachable at the edge router.</p></article>
+<article class="require-item"><h3>Close the viewing window</h3><p>Keep the saved forwarding rule off by default. Enable it only for the intended session; stop the broadcast and disable it immediately afterward.</p></article>
+</div>
+<p class="deployment-note"><strong>Preferred port translation:</strong> choose an available external port appropriate to the secured viewing service, and translate it to that service's internal port. The two numbers need not match. A port number is not an access control.</p>
+<p class="require-note"><strong>Proposed deployment, not a released or tested WAN feature.</strong> The present ScreenTransporter viewer service is LAN-only HTTP (TCP 8834) with no login or encryption. Do not forward it directly to the internet. Private off-site viewing would require a separately secured, authenticated and encrypted viewing gateway and site validation. The software and local broadcast setup remain unchanged.</p>
+<a href="https://jim-dc95811.github.io/Windows10_Refurbishing/#on-demand-broadcast">See how Shield 11 separates the internet-facing VM from the older PCs ↗</a>
+</div></section>
+
 <section id="requirements" class="section requirements"><div class="shell">
 <h2>What you need</h2>
 <p class="section-intro">Start with a small setup: a presenting computer and one compatible viewer on a trusted local network.</p>
@@ -147,6 +160,7 @@
 <section id="privacy" class="privacy"><div class="shell"><h2>Presenter privacy</h2><div><p>Only the selected rectangle is captured, but anything that overlaps it can be seen. System audio includes the full default output mix; the microphone is opt-in. Use silence when you only need pictures.</p><p>Viewing is one-way, without remote mouse or keyboard control. The local viewer service has no login or encryption. Use only a trusted private network and authorized, non-sensitive content; do not expose the service to the Internet.</p></div></div></section>
 <section id="questions" class="section faq"><div class="shell"><h2>Common questions</h2><div class="faq-grid">
 <div class="faq-item"><h3>Does it require Internet access?</h3><p>No for local delivery and local content. Internet access is needed for initial downloads and online sources.</p></div>
+<div class="faq-item"><h3>Can someone watch from another location?</h3><p>The dedicated-VM concept is described <a href="#on-demand-broadcast">above</a>. The current LAN viewer must not be exposed directly to the internet; a separately secured service and validation are needed.</p></div>
 <div class="faq-item"><h3>Why is there a playback delay?</h3><p>The planned delay of about 10 seconds gives compatible viewers time to buffer and follow a common presentation timeline. It is intended for shared viewing, not instant remote interaction.</p></div>
 <div class="faq-item"><h3>Can someone join after I start?</h3><p>Yes. A compatible viewer can open the displayed address during a broadcast and join the current shared presentation after buffering.</p></div>
 <div class="faq-item"><h3>How many people can watch?</h3><p>Capacity depends on the broadcaster, network and viewer devices. Test your intended setup during burn-in rather than assuming a fixed audience count.</p></div>
