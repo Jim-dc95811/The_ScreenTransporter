@@ -1,15 +1,17 @@
-"""Paired HTTPS transport for the dedicated Internet Edition player.
+"""Direct HTTPS transport for the Internet Edition player.
 
-The local viewer sees only a loopback read-only adapter. Every remote
-request uses a verified TLS connection; no OS trust changes or exceptions.
+A first connection automatically remembers the host certificate (TOFU).
+Subsequent connections verify the saved certificate and exact IP; no
+application requests are sent during initial certificate discovery.
+The local player uses a read-only loopback adapter. No OS trust changes.
 """
-import base64
 import hashlib
 import hmac
 import http.client
 import http.server
 import ipaddress
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -25,64 +27,95 @@ HEADERS = {"content-type", "cache-control", "x-content-type-options", "x-frame-o
 MAX_BODY = 16*1024*1024
 
 
-class Pairing:
-    def __init__(self, code):
-        if not code.startswith("STI1-") or len(code)>8192:
-            raise ValueError("Paste the complete Internet Edition pairing code.")
-        try:
-            p=json.loads(base64.b64decode(code[5:],altchars=b"-_",validate=True))
-            if set(p)!={"v","endpoint","ca","pin","token"} or p["v"]!=1: raise ValueError()
-            host,port=p["endpoint"].split(":")
-            ip=ipaddress.IPv4Address(host)
-            if str(ip)!=host or ip.is_multicast or ip.is_unspecified or not re.fullmatch(r"[1-9][0-9]{0,4}",port) or int(port)>65535: raise ValueError()
-            if not re.fullmatch(r"[0-9a-f]{64}",p["pin"]) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",p["token"]): raise ValueError()
-            pem=ssl.DER_cert_to_PEM_cert(base64.b64decode(p["ca"],validate=True))
-            self.context=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-            self.context.minimum_version=ssl.TLSVersion.TLSv1_2
-            self.context.load_verify_locations(cadata=pem)
-            self.context.set_alpn_protocols(["http/1.1"])
-            self.host,self.port,self.endpoint=host,int(port),p["endpoint"]
-            self.pin,self.token=p["pin"],p["token"]
-        except (ValueError,TypeError,KeyError,ssl.SSLError,AttributeError) as e:
-            raise ValueError("Invalid or incomplete pairing code.") from e
+def parse_endpoint(value):
+    value=value.strip()
+    if value.startswith("https://"):value=value[8:]
+    if value.endswith("/"):value=value[:-1]
+    host,sep,port=value.partition(":")
+    try:
+        ip=ipaddress.IPv4Address(host)
+        if str(ip)!=host or ip.is_multicast or ip.is_unspecified or ip.is_reserved:
+            raise ValueError()
+        if not sep:port="8834"
+        if not re.fullmatch(r"[1-9][0-9]{0,4}",port) or int(port)>65535:raise ValueError()
+        return host,int(port),f"{host}:{port}"
+    except ValueError as e:
+        raise ValueError("Enter an IPv4 address and optional port, or an HTTPS address.") from e
+
+
+def receiver_directory():
+    return Path(os.environ.get("LOCALAPPDATA",str(Path.home()))) / "ScreenTransporterInternetDirect" / "receiver"
+
+
+class DirectSession:
+    def __init__(self, address, directory=None):
+        self.host,self.port,self.endpoint=parse_endpoint(address)
+        self.directory=Path(directory) if directory is not None else receiver_directory()
+        self.trust_file=self.directory/(self.host+"-"+str(self.port)+".pem")
+        self.context=None
         self.client=secrets.token_hex(16)
 
+    def prepare(self):
+        # Certificate-only discovery for a new endpoint. This is trust on
+        # first use, not independent proof of the peer's initial identity.
+        # No HTTP request/media flows in the discovery handshake.
+        saved=self.trust_file.exists()
+        pem=self.trust_file.read_text(encoding="ascii") if saved else ssl.get_server_certificate((self.host,self.port),timeout=10)
+        context=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.minimum_version=ssl.TLSVersion.TLSv1_2
+        context.load_verify_locations(cadata=pem)
+        context.set_alpn_protocols(["http/1.1"])
+        self.pin=hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest()
+        self.context=context
+        return pem,saved
+
     def connection(self):
+        if self.context is None:raise ValueError("Connect to the broadcaster first")
         return PinnedConnection(self)
 
     def request(self, conn, path):
-        conn.request("GET",path,headers={"Host":self.endpoint,"Authorization":"ScreenTransporter "+self.token,
-                   "X-ScreenTransporter-Client":self.client,"Accept-Encoding":"identity"})
+        conn.request("GET",path,headers={"Host":self.endpoint,
+                     "X-ScreenTransporter-Client":self.client,"Accept-Encoding":"identity"})
         response=conn.getresponse()
         data=response.read(MAX_BODY+1)
         if len(data)>MAX_BODY:
-            conn.close()
-            raise ValueError("Unexpected oversized response")
-        return response.status, response.getheaders(), data
+            conn.close();raise ValueError("Unexpected oversized response")
+        return response.status,response.getheaders(),data
 
     def verify(self):
+        pem,saved=self.prepare()
         conn=self.connection()
         try:
             status,_,data=self.request(conn,"/api/presentation")
-            if status==409: raise ValueError("A receiver is already connected. Close it and wait 20 seconds.")
-            if status!=200: raise ValueError("Pairing rejected. Copy a fresh code from the broadcaster.")
+            if status==409:raise ValueError("A receiver is already connected. Close it and wait 20 seconds.")
+            if status!=200:raise ValueError("This address is not accepting Internet Receiver connections.")
             p=json.loads(data)
             if p.get("mode")!="independent" or p.get("sync") is not None:
                 raise ValueError("This is not an Internet Edition broadcaster.")
         finally:
             conn.close()
+        # Only retain the certificate after verified TLS and the expected
+        # read-only endpoint. Never silently replace a remembered identity.
+        if not saved:
+            self.directory.mkdir(parents=True,exist_ok=True,mode=0o700)
+            try:
+                with self.trust_file.open("x",encoding="ascii") as f:f.write(pem)
+            except FileExistsError:
+                if self.trust_file.read_text(encoding="ascii")!=pem:
+                    raise ssl.SSLError("Broadcaster identity changed during connection")
+        return self
 
 
 class PinnedConnection(http.client.HTTPSConnection):
-    def __init__(self,pair):
-        super().__init__(pair.host,pair.port,context=pair.context,timeout=12)
-        self.pin=pair.pin
+    def __init__(self,session):
+        super().__init__(session.host,session.port,context=session.context,timeout=12)
+        self.pin=session.pin
     def connect(self):
         super().connect()
         actual=hashlib.sha256(self.sock.getpeercert(binary_form=True)).hexdigest()
         if not hmac.compare_digest(actual,self.pin):
             self.close()
-            raise ssl.SSLError("Paired broadcaster certificate identity does not match")
+            raise ssl.SSLError("Broadcaster certificate identity does not match")
 
 
 class RelayHandler(http.server.BaseHTTPRequestHandler):
@@ -91,7 +124,7 @@ class RelayHandler(http.server.BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
         self.connection.settimeout(20)
-        self.upstream=self.server.pair.connection()
+        self.upstream=self.server.session.connection()
     def finish(self):
         try:
             if hasattr(self,"upstream"):self.upstream.close()
@@ -119,11 +152,11 @@ class RelayHandler(http.server.BaseHTTPRequestHandler):
                 return self.fail(403,"Cross-origin request denied")
             for attempt in range(2):
                 try:
-                    status,headers,data=self.server.pair.request(self.upstream,self.path)
+                    status,headers,data=self.server.session.request(self.upstream,self.path)
                     break
                 except ssl.SSLError:
                     self.upstream.close()
-                    return self.fail(502,"HTTPS identity verification failed. Re-pair using a fresh code.")
+                    return self.fail(502,"HTTPS identity verification failed. Close and reconnect to the correct broadcaster.")
                 except (OSError,http.client.HTTPException):
                     self.upstream.close()
                     if attempt: return self.fail(503,"HTTPS connection interrupted; retrying")
@@ -139,8 +172,8 @@ class RelayHandler(http.server.BaseHTTPRequestHandler):
 
 class Relay(http.server.ThreadingHTTPServer):
     daemon_threads=True
-    def __init__(self,pair):
-        self.pair=pair
+    def __init__(self,session):
+        self.session=session
         self.slots=threading.BoundedSemaphore(12)
         super().__init__(("127.0.0.1",0),RelayHandler)
     def process_request(self,request,address):
@@ -161,32 +194,44 @@ def main():
     from tkinter import ttk, messagebox
     root=tk.Tk()
     root.title("ScreenTransporter HTTPS Internet Receiver")
-    root.geometry("610x230")
+    root.geometry("570x208")
     frame=ttk.Frame(root,padding=18);frame.pack(fill="both",expand=True)
-    ttk.Label(frame,text="ScreenTransporter Internet Edition",font=("Segoe UI",18,"bold")).pack(anchor="w")
-    ttk.Label(frame,text="Paste the private pairing code from the broadcaster.\nThe code includes the public HTTPS address and certificate.").pack(anchor="w",pady=8)
-    code=ttk.Entry(frame,show="•");code.pack(fill="x",pady=5);code.focus_set()
-    status=tk.StringVar(value="One receiver • adjustable 5 / 10 / 20 second buffer")
-    ttk.Label(frame,textvariable=status,wraplength=560).pack(anchor="w",pady=5)
+    ttk.Label(frame,text="ScreenTransporter Internet Receiver",font=("Segoe UI",18,"bold")).pack(anchor="w")
+    ttk.Label(frame,text="Broadcaster IP address and port").pack(anchor="w",pady=(12,2))
+    address=ttk.Entry(frame);address.pack(fill="x",pady=(0,5));address.focus_set()
+    saved_address=receiver_directory()/"last-address.txt"
+    try:address.insert(0,saved_address.read_text(encoding="ascii").strip())
+    except OSError:pass
+    status=tk.StringVar(value="HTTPS  •  One receiver  •  5 / 10 / 20 second buffer")
+    ttk.Label(frame,textvariable=status,wraplength=530).pack(anchor="w",pady=5)
     result=[]
     def connect():
-        try:pair=Pairing(code.get().strip())
-        except ValueError as e:messagebox.showerror("Pairing",str(e),parent=root);return
-        status.set("Verifying https://"+pair.endpoint+" …")
+        try:session=DirectSession(address.get())
+        except ValueError as e:messagebox.showerror("Address",str(e),parent=root);return
+        status.set("Connecting to https://"+session.endpoint+" …")
         btn.configure(state="disabled")
         def worker():
-            try:pair.verify();result.append((pair,None))
-            except (ValueError,OSError,http.client.HTTPException) as exc:result.append((None,str(exc)))
+            try:session.verify();result.append((session,None))
+            except (ValueError,OSError,http.client.HTTPException) as exc:result.append((None,exc))
         threading.Thread(target=worker,daemon=True).start()
         def poll():
             if not result:root.after(100,poll);return
-            p,error=result.pop()
+            session_ok,error=result.pop()
             if error:
                 status.set("Not connected.");btn.configure(state="normal")
-                messagebox.showerror("HTTPS connection",error,parent=root);return
-            code.delete(0,"end")
+                if isinstance(error,ssl.SSLCertVerificationError) and session.trust_file.exists():
+                    # Exceptional recovery only; never auto-forget a known peer.
+                    if messagebox.askyesno("Broadcaster identity changed",
+                        "The saved broadcaster certificate no longer matches. If you intentionally replaced the broadcaster, forget the saved identity and connect again. Forget it now?",
+                        parent=root):
+                        try:session.trust_file.unlink()
+                        except OSError as e:messagebox.showerror("Saved identity",str(e),parent=root)
+                    return
+                messagebox.showerror("HTTPS connection",str(error),parent=root);return
+            try:saved_address.write_text(session_ok.endpoint+"\n",encoding="ascii")
+            except OSError:pass
             root.withdraw()
-            relay=Relay(p)
+            relay=Relay(session_ok)
             threading.Thread(target=relay.serve_forever,daemon=True).start()
             runtime=Path(__file__).resolve().parent/"runtime"
             try:process=subprocess.Popen([str(runtime/"bst_receiver.exe"),"--internet-local="+relay.url],cwd=runtime,creationflags=subprocess.CREATE_NO_WINDOW)
@@ -198,7 +243,7 @@ def main():
                 relay.shutdown();relay.server_close();root.destroy()
             root.after(300,watch)
         root.after(100,poll)
-    btn=ttk.Button(frame,text="Connect securely",command=connect);btn.pack(anchor="e",pady=5)
+    btn=ttk.Button(frame,text="Connect",command=connect);btn.pack(anchor="e",pady=5)
     root.bind("<Return>",lambda _:connect() if str(btn["state"])!="disabled" else None)
     root.mainloop()
 
