@@ -1,7 +1,7 @@
 name: ScreenTransporter experimental WAN refill build
 on:
   push:
-    branches: [experimental/wan-refill-2026-12-27]
+    branches: [experimental/wan-refill-validator-2026-12-27]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +10,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   broadcaster:
+    # Matching broadcaster artifact passed run 41; repeat only receiver validation.
+    if: false
     runs-on: windows-2022
     timeout-minutes: 35
     env:
@@ -199,7 +201,7 @@ jobs:
       - name: Compile receiver
         shell: pwsh
         run: ./receiver/build.ps1 -Stage compile
-      - name: Stage and test two native receiver windows
+      - name: Stage and test LAN concurrency plus sustained WAN playback
         shell: pwsh
         run: ./receiver/build.ps1 -Stage smoke
       - name: Prepare standalone experimental receiver folder
