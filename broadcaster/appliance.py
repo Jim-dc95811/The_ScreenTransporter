@@ -102,9 +102,7 @@ class Presenter:
         self.copy_button=ttk.Button(url_row,text="Copy",command=self.copy_url,state="disabled")
         self.copy_button.pack(side="right",padx=(4,0))
         if self.internet:
-            self.pair_button=ttk.Button(net,text="Copy private pairing code",command=self.copy_pair,state="disabled")
-            self.pair_button.pack(fill="x",pady=(4,0))
-            ttk.Label(net,text="One paired receiver. Share the pairing code privately. Internal listener: 8834 (HTTPS).",style="Card.TLabel",wraplength=460).pack(anchor="w")
+            ttk.Label(net,text="One Internet receiver. Enter the HTTPS address above in the receiver. Internal listener: 8834.",style="Card.TLabel",wraplength=460).pack(anchor="w")
         elif self.wan_endpoint:
             ttk.Label(net,text="WAN TEST: http://"+self.wan_endpoint+"/",style="Card.TLabel",wraplength=460).pack(anchor="w",pady=(4,0))
         fw_row=ttk.Frame(net,style="Card.TFrame");fw_row.pack(fill="x",pady=(4,0))
@@ -122,11 +120,6 @@ class Presenter:
         self.lobby.pack(side="left",fill="x",expand=True,padx=8)
         ttk.Label(shell,text="720p / 30 FPS  •  VP8 + Opus  •  Receiver buffer: 5 / 10 / 20s" if self.internet else "720p / 30 FPS  •  VP8 + Opus  •  10s shared delay",style="Sub.TLabel",wraplength=460).pack(anchor="w",pady=(7,0))
         ttk.Label(shell,text="Keep this dashboard outside the selected region while on air. System audio includes all default output sounds.",style="Sub.TLabel",wraplength=460).pack(anchor="w",pady=(4,0))
-
-    def copy_pair(self):
-        if self.appliance and self.appliance.identity:
-            self.root.clipboard_clear();self.root.clipboard_append(self.appliance.identity.code)
-            self.status.set("Private pairing code copied. Paste it into the Internet Receiver.")
 
     def copy_url(self):
         if self.appliance:
@@ -288,7 +281,6 @@ class Presenter:
         self.resync_button.configure(state="normal" if not self.internet and live and self.run.bytes else "disabled")
         self.stop_button.configure(state="normal" if live else "disabled")
         self.copy_button.configure(state="normal" if self.appliance else "disabled")
-        if self.internet:self.pair_button.configure(state="normal" if self.appliance else "disabled")
         if self.appliance:
             with self.appliance.state.lock:
                 viewers=self.appliance.state.audience(time.monotonic())
