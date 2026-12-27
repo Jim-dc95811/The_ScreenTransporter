@@ -22,8 +22,8 @@ def run(runtime, receiver_src, order_src, *, wan=False, internet=False):
         relay=None
         if internet:
             from internet_security import InternetIdentity
-            from internet_receiver import Pairing, Relay
-            srv.internet=InternetIdentity(f"127.0.0.1:{srv.server_port}")
+            from internet_receiver import DirectSession, Relay
+            srv.internet=InternetIdentity(f"127.0.0.1:{srv.server_port}",root/"identity")
             state.mode="independent"
         if wan:
             # Test-only link model: symmetric 180 ms request/response latency
@@ -41,9 +41,9 @@ def run(runtime, receiver_src, order_src, *, wan=False, internet=False):
         publisher = None
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         if internet:
-            pair=Pairing(srv.internet.code)
-            pair.verify()
-            relay=Relay(pair)
+            session=DirectSession(f"127.0.0.1:{srv.server_port}",root/"trust")
+            session.verify()
+            relay=Relay(session)
             threading.Thread(target=relay.serve_forever,daemon=True).start()
         clients = []
         messages = []
