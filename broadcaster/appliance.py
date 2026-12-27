@@ -7,7 +7,7 @@ from tkinter import ttk, messagebox, simpledialog
 import threading
 
 from PIL import Image, ImageTk
-from engine import Appliance, ROOT, qr_png
+from engine import Appliance, ROOT, qr_png, parse_wan_endpoint
 from lan import discover_lan_addresses
 from region_source import dpi_awareness, native_size
 from region_ui import RegionUI
@@ -25,11 +25,12 @@ class RegionAppliance(Appliance):
 
 
 class Presenter:
-    def __init__(self,root,*,addresses=None):
+    def __init__(self,root,*,addresses=None,wan_endpoint=None):
         self.root=root;self.appliance=None;self.addresses=addresses
+        self.wan_endpoint=wan_endpoint
         self.closing=False;self.run=None;self.region_run=None;self.region_ui=None
         self.firewall_info=None;self.firewall_generation=0;self.firewall_pending=False;self.firewall_ip=None
-        self.root.title("The Screen Transporter")
+        self.root.title("The Screen Transporter" + (" — WAN TEST" if self.wan_endpoint else ""))
         self.root.configure(bg=LIGHT)
         self.root.protocol("WM_DELETE_WINDOW",self.close)
         sw,sh=native_size()
@@ -100,6 +101,8 @@ class Presenter:
         self.url_entry.pack(side="left",fill="x",expand=True)
         self.copy_button=ttk.Button(url_row,text="Copy",command=self.copy_url,state="disabled")
         self.copy_button.pack(side="right",padx=(4,0))
+        if self.wan_endpoint:
+            ttk.Label(net,text="WAN TEST: http://"+self.wan_endpoint+"/",style="Card.TLabel",wraplength=460).pack(anchor="w",pady=(4,0))
         fw_row=ttk.Frame(net,style="Card.TFrame");fw_row.pack(fill="x",pady=(4,0))
         self.firewall_status=tk.StringVar(value="Firewall: waiting for audience network")
         ttk.Label(fw_row,textvariable=self.firewall_status,style="Card.TLabel",wraplength=300).pack(side="left",fill="x",expand=True)
@@ -183,7 +186,7 @@ class Presenter:
     def start_audience(self,ip):
         if self.closing:return
         try:
-            self.appliance=RegionAppliance(ip)
+            self.appliance=RegionAppliance(ip,wan_endpoint=self.wan_endpoint)
             self.address.set(self.appliance.url)
             photo=Image.open(BytesIO(qr_png(self.appliance.url))).convert("RGB").resize((140,140),Image.Resampling.NEAREST)
             self.qr_photo=ImageTk.PhotoImage(photo);self.qr.configure(image=self.qr_photo)
@@ -317,5 +320,19 @@ def main():
             if not (ROOT/rel).is_file():raise RuntimeError(f"Incomplete package: {rel} missing.")
     except Exception as e:
         messagebox.showerror("The Screen Transporter",str(e),parent=root);root.destroy();return 1
-    Presenter(root);root.deiconify();root.mainloop();return 0
+    wan_endpoint=None
+    if "--wan-test" in sys.argv[1:]:
+        while wan_endpoint is None:
+            value=simpledialog.askstring("ScreenTransporter WAN test",
+                "Enter the fiber router's public IPv4 address and external port.\n"
+                "Example format: public-IP:8834 (or the translated external port).",
+                parent=root)
+            if value is None:
+                root.destroy();return 0
+            try:
+                wan_endpoint=parse_wan_endpoint(value)
+            except ValueError as e:
+                messagebox.showerror("WAN address",str(e),parent=root)
+    Presenter(root,wan_endpoint=wan_endpoint);root.deiconify();root.mainloop();return 0
 if __name__=="__main__":sys.exit(main())
+
