@@ -1,3 +1,4 @@
+import http.client
 import json
 import tempfile
 import time
@@ -37,6 +38,39 @@ class TimelineTests(unittest.TestCase):
                 with self.assertRaises(urllib.error.HTTPError) as e: urllib.request.urlopen(a.url+path)
                 self.assertEqual(e.exception.code,404)
         finally:a.close()
+    def test_wan_endpoint(self):
+        from server import parse_wan_endpoint
+        self.assertEqual(parse_wan_endpoint("http://8.8.8.8:64444/"),"8.8.8.8:64444")
+        self.assertEqual(parse_wan_endpoint("8.8.8.8"),"8.8.8.8:8834")
+        for bad in ("localhost","192.168.0.1","100.64.0.1","224.1.1.1","8.8.8.8:0","8.8.8.8:65536","8.8.8.8/path"):
+            with self.assertRaises(ValueError): parse_wan_endpoint(bad)
+        # All actual connections stay on loopback. External addresses are
+        # synthetic HTTP Host strings and are never contacted.
+        for authority in (None,"8.8.8.8:64444","8.8.8.8:80"):
+            a=Appliance("127.0.0.1",0,wan_endpoint=authority)
+            try:
+                def request(host,path="/api/presentation",method="GET",**headers):
+                    conn=http.client.HTTPConnection("127.0.0.1",a.server.server_port,timeout=3)
+                    try:
+                        conn.request(method,path,headers={"Host":host,**headers})
+                        resp=conn.getresponse();resp.read();return resp.status
+                    finally:conn.close()
+                self.assertEqual(request(f"127.0.0.1:{a.server.server_port}"),200)
+                self.assertEqual(request("8.8.4.4:64444"),403)
+                if authority is None:
+                    self.assertEqual(request("8.8.8.8:64444"),403)
+                else:
+                    self.assertEqual(request(authority),200)
+                    self.assertEqual(request(authority,Origin="http://"+authority),200)
+                    self.assertEqual(request(authority,Origin="http://8.8.4.4:64444"),403)
+                    self.assertEqual(request(authority,**{"Sec-Fetch-Site":"cross-site"}),403)
+                    self.assertEqual(request(authority,"/api/start","POST"),405)
+                    self.assertEqual(request(authority,"/camera"),404)
+                    if authority.endswith(":80"):
+                        self.assertEqual(request("8.8.8.8"),200)
+                        self.assertEqual(request(authority,Origin="http://8.8.8.8"),200)
+                    else:self.assertEqual(request("8.8.8.8:8834"),403)
+            finally:a.close()
     def test_read_only_lobby(self):
         a=Appliance("127.0.0.1",0)
         try:
@@ -49,3 +83,4 @@ class TimelineTests(unittest.TestCase):
         finally:a.close()
 
 if __name__=="__main__":unittest.main(verbosity=2)
+
