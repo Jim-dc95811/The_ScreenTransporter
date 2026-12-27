@@ -25,12 +25,12 @@ class RegionAppliance(Appliance):
 
 
 class Presenter:
-    def __init__(self,root,*,addresses=None,wan_endpoint=None):
+    def __init__(self,root,*,addresses=None,wan_endpoint=None,internet=False):
         self.root=root;self.appliance=None;self.addresses=addresses
-        self.wan_endpoint=wan_endpoint
+        self.wan_endpoint=wan_endpoint;self.internet=internet
         self.closing=False;self.run=None;self.region_run=None;self.region_ui=None
         self.firewall_info=None;self.firewall_generation=0;self.firewall_pending=False;self.firewall_ip=None
-        self.root.title("The Screen Transporter" + (" — WAN TEST" if self.wan_endpoint else ""))
+        self.root.title("The Screen Transporter" + (" — HTTPS Internet Edition" if self.internet else " — WAN TEST" if self.wan_endpoint else ""))
         self.root.configure(bg=LIGHT)
         self.root.protocol("WM_DELETE_WINDOW",self.close)
         sw,sh=native_size()
@@ -73,12 +73,12 @@ class Presenter:
         # Put the primary action first, then joining and small operational metrics.
         shell=ttk.Frame(self.root,padding=12);shell.pack(fill="both",expand=True)
         ttk.Label(shell,text="The Screen Transporter",style="Title.TLabel").pack(anchor="w")
-        ttk.Label(shell,text="Synchronized screen sharing",style="Sub.TLabel").pack(anchor="w",pady=(0,8))
+        ttk.Label(shell,text="HTTPS Internet Edition • one receiver" if self.internet else "Synchronized screen sharing",style="Sub.TLabel").pack(anchor="w",pady=(0,8))
         controls=ttk.Frame(shell);controls.pack(fill="x",pady=(0,5))
         self.region_button=ttk.Button(controls,text="Screen region",style="Accent.TButton",command=self.select_region,state="disabled")
         self.region_button.pack(side="left",fill="x",expand=True,padx=(0,4))
         self.resync_button=ttk.Button(controls,text="Resync All",command=self.resync_region,state="disabled")
-        self.resync_button.pack(side="left",padx=(0,4))
+        if not self.internet:self.resync_button.pack(side="left",padx=(0,4))
         self.stop_button=ttk.Button(controls,text="Stop",style="Stop.TButton",command=self.stop_region,state="disabled")
         self.stop_button.pack(side="right")
         self.status=tk.StringVar(value="Select the audience network.")
@@ -101,7 +101,11 @@ class Presenter:
         self.url_entry.pack(side="left",fill="x",expand=True)
         self.copy_button=ttk.Button(url_row,text="Copy",command=self.copy_url,state="disabled")
         self.copy_button.pack(side="right",padx=(4,0))
-        if self.wan_endpoint:
+        if self.internet:
+            self.pair_button=ttk.Button(net,text="Copy private pairing code",command=self.copy_pair,state="disabled")
+            self.pair_button.pack(fill="x",pady=(4,0))
+            ttk.Label(net,text="One paired receiver. Share the pairing code privately. Internal listener: 8834 (HTTPS).",style="Card.TLabel",wraplength=460).pack(anchor="w")
+        elif self.wan_endpoint:
             ttk.Label(net,text="WAN TEST: http://"+self.wan_endpoint+"/",style="Card.TLabel",wraplength=460).pack(anchor="w",pady=(4,0))
         fw_row=ttk.Frame(net,style="Card.TFrame");fw_row.pack(fill="x",pady=(4,0))
         self.firewall_status=tk.StringVar(value="Firewall: waiting for audience network")
@@ -110,14 +114,19 @@ class Presenter:
         self.firewall_button.pack(side="right",padx=(4,0))
         self.join_panel=ttk.Frame(net,style="Card.TFrame");self.join_panel.pack(fill="x",pady=(6,0))
         self.blank_qr=ImageTk.PhotoImage(Image.new("RGB",(140,140),WHITE))
-        self.qr=ttk.Label(self.join_panel,background=WHITE,image=self.blank_qr);self.qr.pack(side="left")
+        self.qr=ttk.Label(self.join_panel,background=WHITE,image=self.blank_qr);self.qr.pack(side="left") if not self.internet else None
         pic=Image.open(ROOT/"receiver"/"filing-lady.webp");pic.thumbnail((110,110))
         self.lady_photo=ImageTk.PhotoImage(pic)
         self.lady=ttk.Label(self.join_panel,image=self.lady_photo,background=WHITE);self.lady.pack(side="right")
         self.lobby=ttk.Label(self.join_panel,text="Waiting for media feed",style="Card.TLabel",wraplength=220,justify="center")
         self.lobby.pack(side="left",fill="x",expand=True,padx=8)
-        ttk.Label(shell,text="720p / 30 FPS  •  VP8 + Opus  •  10s shared delay",style="Sub.TLabel",wraplength=460).pack(anchor="w",pady=(7,0))
+        ttk.Label(shell,text="720p / 30 FPS  •  VP8 + Opus  •  Receiver buffer: 5 / 10 / 20s" if self.internet else "720p / 30 FPS  •  VP8 + Opus  •  10s shared delay",style="Sub.TLabel",wraplength=460).pack(anchor="w",pady=(7,0))
         ttk.Label(shell,text="Keep this dashboard outside the selected region while on air. System audio includes all default output sounds.",style="Sub.TLabel",wraplength=460).pack(anchor="w",pady=(4,0))
+
+    def copy_pair(self):
+        if self.appliance and self.appliance.identity:
+            self.root.clipboard_clear();self.root.clipboard_append(self.appliance.identity.code)
+            self.status.set("Private pairing code copied. Paste it into the Internet Receiver.")
 
     def copy_url(self):
         if self.appliance:
@@ -186,10 +195,11 @@ class Presenter:
     def start_audience(self,ip):
         if self.closing:return
         try:
-            self.appliance=RegionAppliance(ip,wan_endpoint=self.wan_endpoint)
+            self.appliance=RegionAppliance(ip,wan_endpoint=self.wan_endpoint,internet=self.internet)
             self.address.set(self.appliance.url)
-            photo=Image.open(BytesIO(qr_png(self.appliance.url))).convert("RGB").resize((140,140),Image.Resampling.NEAREST)
-            self.qr_photo=ImageTk.PhotoImage(photo);self.qr.configure(image=self.qr_photo)
+            if not self.internet:
+                photo=Image.open(BytesIO(qr_png(self.appliance.url))).convert("RGB").resize((140,140),Image.Resampling.NEAREST)
+                self.qr_photo=ImageTk.PhotoImage(photo);self.qr.configure(image=self.qr_photo)
             self.status.set("Ready. Draw a screen region to begin.")
         except Exception as e:
             if self.appliance:self.appliance.close();self.appliance=None
@@ -229,7 +239,7 @@ class Presenter:
         self.root.withdraw()
         try:
             # RegionUI uses its second parent only for local error messages.
-            self.region_ui=RegionUI(self.root,self.root,self.start_region,self.stop_region,self.restore_region,self.resync_region)
+            self.region_ui=RegionUI(self.root,self.root,self.start_region,self.stop_region,self.restore_region,None if self.internet else self.resync_region)
         except Exception as e:
             self.restore_region();messagebox.showerror("Screen region",str(e),parent=self.root)
 
@@ -275,9 +285,10 @@ class Presenter:
         available=bool(self.appliance and not self.firewall_pending and idle and not self.region_ui)
         self.region_button.configure(state="normal" if available else "disabled")
         live=bool(self.run and not idle and self.region_run is self.run)
-        self.resync_button.configure(state="normal" if live and self.run.bytes else "disabled")
+        self.resync_button.configure(state="normal" if not self.internet and live and self.run.bytes else "disabled")
         self.stop_button.configure(state="normal" if live else "disabled")
         self.copy_button.configure(state="normal" if self.appliance else "disabled")
+        if self.internet:self.pair_button.configure(state="normal" if self.appliance else "disabled")
         if self.appliance:
             with self.appliance.state.lock:
                 viewers=self.appliance.state.audience(time.monotonic())
@@ -321,18 +332,19 @@ def main():
     except Exception as e:
         messagebox.showerror("The Screen Transporter",str(e),parent=root);root.destroy();return 1
     wan_endpoint=None
-    if "--wan-test" in sys.argv[1:]:
+    internet="--internet" in sys.argv[1:]
+    if internet or "--wan-test" in sys.argv[1:]:
         while wan_endpoint is None:
-            value=simpledialog.askstring("ScreenTransporter WAN test",
+            value=simpledialog.askstring("ScreenTransporter HTTPS Internet Edition" if internet else "ScreenTransporter WAN test",
                 "Enter the fiber router's public IPv4 address and external port.\n"
                 "Example format: public-IP:8834 (or the translated external port).",
                 parent=root)
             if value is None:
                 root.destroy();return 0
             try:
-                wan_endpoint=parse_wan_endpoint(value)
+                wan_endpoint=parse_wan_endpoint(value.removeprefix("https://") if internet else value)
             except ValueError as e:
                 messagebox.showerror("WAN address",str(e),parent=root)
-    Presenter(root,wan_endpoint=wan_endpoint);root.deiconify();root.mainloop();return 0
+    Presenter(root,wan_endpoint=wan_endpoint,internet=internet);root.deiconify();root.mainloop();return 0
 if __name__=="__main__":sys.exit(main())
 
