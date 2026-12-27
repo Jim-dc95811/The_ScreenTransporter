@@ -332,19 +332,24 @@ class SessionRun:
             self.finished.set()
 
 class Appliance:
-    def __init__(self,host,port=8834,*,wan_endpoint=None):
+    def __init__(self,host,port=8834,*,wan_endpoint=None,internet=False):
         ip=ipaddress.IPv4Address(host)
         require(ip.is_loopback or any(ip in ipaddress.IPv4Network(n) for n in
                 ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16")),"Choose an assigned private LAN address.")
         require(bindable(host),"Selected interface is not assigned.")
-        self.state=State();self.server=Server((host,port),self.state,False,wan_endpoint=wan_endpoint)
+        self.identity=None
+        if internet:
+            from internet_security import InternetIdentity
+            self.identity=InternetIdentity(wan_endpoint)
+        self.state=State();self.server=Server((host,port),self.state,False,wan_endpoint=wan_endpoint,internet=self.identity)
         threading.Thread(target=self.server.serve_forever,daemon=True).start()
-        self.url=f"http://{host}:{self.server.server_port}/"
+        self.url=("https://"+wan_endpoint+"/") if internet else f"http://{host}:{self.server.server_port}/"
         self.active=None
     def start(self,kind,value,log_dir,**options):
         require(self.active is None or self.active.finished.is_set(),"Stop the current source before starting another.")
         self.active=SessionRun(self.state,kind,value,log_dir,**options).start();return self.active
     def resync(self):
+        if self.identity: return self.state.presentation(self.state.clock())
         return self.state.configure({"mode":"synchronized","delay":10,"resync":True})
     def close(self):
         if self.active and not self.active.finished.is_set():
