@@ -12,7 +12,7 @@ if ($LASTEXITCODE) { throw 'Native helper configure failed' }
 cmake --build $native --config Release --parallel 2
 if ($LASTEXITCODE) { throw 'Native helper compilation failed' }
 Copy-Item "$src/Start The Screen Transporter.bat" $package
-foreach ($file in @('appliance.py','engine.py','lan.py','region_source.py','region_ui.py','region_audio.py','firewall_preflight.py','webm_mse.py','README.md')) {
+foreach ($file in @('appliance.py','engine.py','lan.py','region_source.py','region_ui.py','region_audio.py','firewall_preflight.py','internet_security.py','webm_mse.py','README.md')) {
   Copy-Item "$src/$file" $system
 }
 Copy-Item "$root/LICENSE" "$system/LICENSE"
@@ -22,10 +22,10 @@ Remove-Item "$system/receiver/filing-lady.webp.b64"
 $pythonRoot = (python -c "import sys; print(sys.base_prefix)").Trim()
 robocopy $pythonRoot "$system/python" /E /XD __pycache__ /XF '*.pyc' /NFL /NDL /NJH /NJS /NP
 if ($LASTEXITCODE -ge 8) { throw 'Python staging failed' }
-python -m pip install --disable-pip-version-check --target "$system/python/Lib/site-packages" Pillow==12.0.0
-if ($LASTEXITCODE) { throw 'Pillow installation failed' }
+python -m pip install --disable-pip-version-check --target "$system/python/Lib/site-packages" Pillow==12.0.0 cryptography==50.0.0
+if ($LASTEXITCODE) { throw 'Python dependency installation failed' }
 $python = Join-Path $system 'python/python.exe'
-& $python -c "import tkinter, PIL; print(PIL.__version__)"
+& $python -c "import tkinter, PIL, cryptography; print(PIL.__version__, cryptography.__version__)"
 if ($LASTEXITCODE) { throw 'Bundled Python unavailable' }
 $ffRoot = Join-Path $env:ChocolateyInstall 'lib/ffmpeg/tools'
 $ff = Get-ChildItem $ffRoot -Filter ffmpeg.exe -Recurse | Where-Object { $_.Length -gt 1000000 } | Select-Object -First 1
@@ -67,3 +67,4 @@ Get-ChildItem $package -Recurse -File | Sort-Object FullName | ForEach-Object {
     "$((Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower())  $rel"
 } | Set-Content "$system/SHA256SUMS.txt" -Encoding utf8
 Write-Host "Standalone broadcaster Windows validation succeeded."
+
